@@ -4,9 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>The Master House | Financial Dashboard</title>
-<!-- Include html2canvas for image export -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-<!-- Include Supabase JS SDK -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 :root{
@@ -18,27 +17,28 @@
   --primary:#38bdf8;--success:#34d399;--danger:#f87171;--warning:#fbbf24;
 }
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:Arial,"Noto Sans Thai",sans-serif;padding:20px;transition:background .3s,color .3s}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Arial,"Noto Sans Thai",sans-serif;padding:15px;transition:background .3s,color .3s}
 .container{max-width:1100px;margin:0 auto}
-header{display:flex;justify-content:space-between;align-items:center;background:var(--panel);padding:20px;border-radius:12px;border:1px solid var(--line);margin-bottom:20px;box-shadow:0 4px 6px -1px rgba(0,0,0,0.05);flex-wrap:wrap;gap:15px}
-.brand h1{margin:0;font-size:22px;color:var(--primary)}
-.brand p{margin:4px 0 0;font-size:13px;color:var(--muted)}
-.header-right{display:flex;align-items:center;gap:15px;flex-wrap:wrap}
-.clock-box{font-size:12px;color:var(--muted);background:var(--bg);padding:6px 10px;border-radius:6px;border:1px solid var(--line)}
-.actions{display:flex;gap:10px;align-items:center}
-button{font:inherit;padding:8px 14px;border-radius:8px;cursor:pointer;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+header{display:flex;justify-content:space-between;align-items:center;background:var(--panel);padding:15px;border-radius:12px;border:1px solid var(--line);margin-bottom:15px;box-shadow:0 4px 6px -1px rgba(0,0,0,0.05);flex-wrap:wrap;gap:15px}
+.brand h1{margin:0;font-size:20px;color:var(--primary)}
+.brand p{margin:4px 0 0;font-size:12px;color:var(--muted)}
+.header-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.clock-box{font-size:11px;color:var(--muted);background:var(--bg);padding:6px 10px;border-radius:6px;border:1px solid var(--line)}
+.actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button{font:inherit;padding:8px 12px;border-radius:8px;cursor:pointer;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:13px}
 button:hover{filter:brightness(.95)}
 button.primary{background:var(--primary);color:white;border-color:var(--primary)}
 button.success{background:var(--success);color:white;border-color:var(--success)}
 button.danger{background:var(--danger);color:white;border-color:var(--danger)}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;margin-bottom:20px;box-shadow:0 2px 4px rgba(0,0,0,0.02)}
-h2{font-size:16px;margin:0 0 15px;color:var(--primary);border-bottom:2px solid var(--line);padding-bottom:8px;display:flex;justify-content:space-between;align-items:center}
+button.warning{background:var(--warning);color:white;border-color:var(--warning)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:15px;margin-bottom:15px;box-shadow:0 2px 4px rgba(0,0,0,0.02)}
+h2{font-size:15px;margin:0 0 15px;color:var(--primary);border-bottom:2px solid var(--line);padding-bottom:8px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
 
 .badge-month{
-  font-size:15px;
+  font-size:14px;
   background:linear-gradient(135deg, #0284c7, #2563eb);
   color:white;
-  padding:6px 16px;
+  padding:5px 14px;
   border-radius:30px;
   font-weight:bold;
   box-shadow:0 4px 10px rgba(2,132,199,0.3);
@@ -47,31 +47,46 @@ h2{font-size:16px;margin:0 0 15px;color:var(--primary);border-bottom:2px solid v
 }
 .badge-month:hover{transform:scale(1.05);filter:brightness(1.1)}
 
-.form-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:12px}
-label{display:block;font-size:12px;font-weight:bold;margin-bottom:4px;color:var(--muted)}
-input,select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)}
+.form-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:10px}
+label{display:block;font-size:11px;font-weight:bold;margin-bottom:4px;color:var(--muted)}
+input,select{width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);font-size:13px}
 input[readonly]{background:var(--bg);opacity:0.8;cursor:not-allowed}
-.table-wrap{overflow-x:auto}
-table{width:100%;border-collapse:collapse;margin-top:10px}
-th,td{padding:10px;text-align:left;border-bottom:1px solid var(--line);font-size:13px}
+.table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{width:100%;border-collapse:collapse;margin-top:10px;min-width:650px}
+th,td{padding:8px;text-align:left;border-bottom:1px solid var(--line);font-size:13px}
 th{background:var(--bg);font-weight:bold}
 td.num,th.num{text-align:right}
-.summary-box{background:rgba(2,132,199,0.08);border:1px solid var(--line);padding:15px;border-radius:8px;font-size:15px;font-weight:bold;display:flex;justify-content:space-between;margin-top:15px}
+
+.default-row{background:rgba(2, 132, 199, 0.06);}
+[data-theme="dark"] .default-row{background:rgba(56, 189, 248, 0.08);}
+
+.summary-box{background:rgba(2,132,199,0.08);border:1px solid var(--line);padding:12px;border-radius:8px;font-size:14px;font-weight:bold;display:flex;justify-content:space-between;margin-top:12px}
 .summary-box.green{background:rgba(16,185,129,0.1);border-color:var(--success);color:var(--success)}
 .summary-box.red{background:rgba(239,68,68,0.1);border-color:var(--danger);color:var(--danger)}
-.image-gallery{display:flex;gap:12px;flex-wrap:wrap;margin-top:12px}
-.img-card{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;width:160px;text-align:center}
-.img-card img{width:140px;height:100px;object-fit:cover;border-radius:6px;border:1px solid var(--line);cursor:pointer}
+.summary-box.warning{background:rgba(245,158,11,0.1);border-color:var(--warning);color:var(--warning)}
+
+.image-gallery{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.img-card{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;width:140px;text-align:center}
+.img-card img{width:120px;height:90px;object-fit:cover;border-radius:6px;border:1px solid var(--line);cursor:pointer}
 .img-card button{width:100%;margin-top:6px;padding:4px;font-size:11px;background:var(--danger);color:white;border:none;border-radius:4px;cursor:pointer}
 
 /* Modal Popup Style */
-.modal-overlay{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.6);z-index:1000;justify-content:center;align-items:center;padding:20px}
-.modal-box{background:var(--panel);border-radius:16px;width:100%;max-width:550px;box-shadow:0 10px 25px rgba(0,0,0,0.2);border:1px solid var(--line);animation:fadeIn .2s ease-in-out}
-.modal-header{padding:15px 20px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
-.modal-header h3{margin:0;font-size:18px;color:var(--primary)}
-.modal-body{padding:20px;font-size:14px;line-height:1.6}
-.modal-footer{padding:15px 20px;border-top:1px solid var(--line);text-align:right}
-@keyframes fadeIn{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:translateY(0)}}
+.modal-overlay{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.6);z-index:1000;justify-content:center;align-items:center;padding:15px}
+.modal-box{background:var(--panel);border-radius:16px;width:100%;max-width:950px;box-shadow:0 10px 25px rgba(0,0,0,0.2);border:1px solid var(--line);max-height:90vh;display:flex;flex-direction:column}
+.modal-header{padding:15px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+.modal-header h3{margin:0;font-size:16px;color:var(--primary)}
+.modal-body{padding:15px;font-size:13px;line-height:1.6;overflow-y:auto;flex:1}
+.modal-footer{padding:12px 15px;border-top:1px solid var(--line);text-align:right}
+
+@media(max-width:768px){
+  body{padding:8px}
+  header{flex-direction:column;align-items:flex-start;padding:12px}
+  .header-right{width:100%;justify-content:space-between}
+  .form-grid{grid-template-columns:1fr}
+  .actions{width:100%;justify-content:space-between}
+  .actions button{flex:1;padding:8px 6px;font-size:12px}
+  input,select{font-size:16px !important}
+}
 
 @media print{
   header, .actions, form, button, .no-print{display:none !important}
@@ -92,14 +107,15 @@ td.num,th.num{text-align:right}
       <div class="clock-box" id="liveClock">กำลังโหลดเวลา...</div>
       <div class="actions">
         <button onclick="toggleTheme()" class="no-print" id="themeBtn">🌙 กลางคืน</button>
-        <button class="success" onclick="exportAsImage()" class="no-print">📸 บันทึกเป็นรูปภาพ</button>
-        <button class="primary" onclick="window.print()" class="no-print">🖨️ พิมพ์รายงาน</button>
+        <button class="warning" onclick="openReserveModal()" class="no-print" style="color:white">💰 เงินสำรอง</button>
+        <button class="success" onclick="exportAsImage()" class="no-print">📸 บันทึกรูป</button>
+        <button class="warning" onclick="exportAsPDF()" class="no-print" style="color:white">📄 บันทึก PDF</button>
+        <button class="primary" onclick="window.print()" class="no-print">🖨️ พิมพ์</button>
       </div>
     </div>
   </header>
 
-  <!-- สถานะการเชื่อมต่อ Supabase -->
-  <div id="syncStatus" style="font-size:12px; padding:8px 12px; background:rgba(2,132,199,0.1); border:1px solid var(--primary); border-radius:6px; margin-bottom:15px; color:var(--primary);">
+  <div id="syncStatus" style="font-size:11px; padding:6px 10px; background:rgba(2,132,199,0.1); border:1px solid var(--primary); border-radius:6px; margin-bottom:12px; color:var(--primary);">
     กำลังเชื่อมต่อฐานข้อมูล Supabase...
   </div>
 
@@ -129,13 +145,13 @@ td.num,th.num{text-align:right}
         <input type="number" id="prevBalance" step="0.01" readonly>
       </div>
     </div>
-    <div style="margin-top:15px;border-top:1px dashed var(--line);padding-top:12px">
+    <div style="margin-top:12px;border-top:1px dashed var(--line);padding-top:10px">
       <label>แนบไฟล์เอกสาร / รูปภาพสมุดบัญชีประจำเดือนนี้</label>
       <div class="image-gallery" id="imageContainer"></div>
-      <div style="margin-top:12px;display:flex;gap:10px;align-items:center" class="no-print">
-        <input type="text" id="imgTitle" placeholder="ชื่อรูปภาพ (เช่น สมุดบัญชีหน้าแรก)" style="flex:1">
-        <input type="file" id="imgFile" accept="image/*" style="flex:1">
-        <button type="button" class="primary" onclick="addImage()">＋ เพิ่มรูปภาพ</button>
+      <div style="margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap" class="no-print">
+        <input type="text" id="imgTitle" placeholder="ชื่อรูปภาพ (เช่น สมุดบัญชีหน้าแรก)" style="flex:2;min-width:140px">
+        <input type="file" id="imgFile" accept="image/*" style="flex:2;min-width:140px">
+        <button type="button" class="primary" onclick="addImage()" style="flex:1">＋ เพิ่มรูป</button>
       </div>
     </div>
   </div>
@@ -143,7 +159,7 @@ td.num,th.num{text-align:right}
   <!-- 2. รายรับประจำเดือน -->
   <div class="panel">
     <h2>
-      <span>2. รายรับประจำเดือน</span>
+      <span>2. รายรับประจำเดือน (รายการหลักประจำทุกเดือน)</span>
       <span class="badge-month" id="lblIncMonth" onclick="openModal('income')">มกราคม 2570</span>
     </h2>
     <div class="table-wrap">
@@ -151,17 +167,17 @@ td.num,th.num{text-align:right}
         <thead>
           <tr>
             <th>รายการรายรับ</th>
-            <th class="num" style="width:200px">จำนวนเงิน (บาท)</th>
-            <th class="no-print" style="width:80px">จัดการ</th>
+            <th class="num" style="width:160px">จำนวนเงิน (บาท)</th>
+            <th class="no-print" style="width:150px;text-align:center">จัดการ</th>
           </tr>
         </thead>
         <tbody id="incomeTableBody"></tbody>
       </table>
     </div>
-    <div style="margin-top:15px;display:flex;gap:10px" class="no-print">
-      <input type="text" id="newIncDesc" placeholder="ชื่อรายการรายรับ" style="flex:2">
-      <input type="number" id="newIncVal" placeholder="จำนวนเงิน" step="0.01" style="width:180px">
-      <button type="button" class="primary" onclick="addIncome()">＋ เพิ่มรายรับ</button>
+    <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap" class="no-print">
+      <input type="text" id="newIncDesc" placeholder="ชื่อรายการรายรับอื่นๆ เพิ่มเติม" style="flex:2;min-width:140px">
+      <input type="number" id="newIncVal" placeholder="จำนวนเงิน" step="0.01" style="width:140px">
+      <button type="button" class="primary" onclick="addIncome()">＋ เพิ่ม</button>
     </div>
     <div class="summary-box">
       <span>ยอดรวมรายรับสุทธิ</span>
@@ -172,7 +188,7 @@ td.num,th.num{text-align:right}
   <!-- 3. รายจ่ายประจำเดือน -->
   <div class="panel">
     <h2>
-      <span>3. รายจ่ายประจำเดือน</span>
+      <span>3. รายจ่ายประจำเดือน (รายการหลักประจำทุกเดือน)</span>
       <span class="badge-month" id="lblExpMonth" onclick="openModal('expense')">มกราคม 2570</span>
     </h2>
     <div class="table-wrap">
@@ -180,17 +196,17 @@ td.num,th.num{text-align:right}
         <thead>
           <tr>
             <th>รายการรายจ่าย</th>
-            <th class="num" style="width:200px">จำนวนเงิน (บาท)</th>
-            <th class="no-print" style="width:80px">จัดการ</th>
+            <th class="num" style="width:160px">จำนวนเงิน (บาท)</th>
+            <th class="no-print" style="width:150px;text-align:center">จัดการ</th>
           </tr>
         </thead>
         <tbody id="expenseTableBody"></tbody>
       </table>
     </div>
-    <div style="margin-top:15px;display:flex;gap:10px" class="no-print">
-      <input type="text" id="newExpDesc" placeholder="ชื่อรายการรายจ่าย" style="flex:2">
-      <input type="number" id="newExpVal" placeholder="จำนวนเงิน" step="0.01" style="width:180px">
-      <button type="button" class="danger" onclick="addExpense()">＋ เพิ่มรายจ่าย</button>
+    <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap" class="no-print">
+      <input type="text" id="newExpDesc" placeholder="ชื่อรายการรายจ่ายอื่นๆ เพิ่มเติม" style="flex:2;min-width:140px">
+      <input type="number" id="newExpVal" placeholder="จำนวนเงิน" step="0.01" style="width:140px">
+      <button type="button" class="danger" onclick="addExpense()">＋ เพิ่ม</button>
     </div>
     <div class="summary-box red">
       <span>ยอดรวมรายจ่ายสุทธิ</span>
@@ -204,40 +220,169 @@ td.num,th.num{text-align:right}
       <span>4. ยอดเงินคงเหลือสุทธิ ณ ปัจจุบัน</span>
       <span class="badge-month" id="lblEndMonth" style="background:linear-gradient(135deg, #10b981, #059669);box-shadow:0 4px 10px rgba(16,185,129,0.3)" onclick="openModal('ending')">มกราคม 2570</span>
     </h2>
-    <div class="summary-box green" style="font-size:18px;margin-top:0">
+    <div class="summary-box green" style="font-size:16px;margin-top:0">
       <span>ยอดคงเหลือสุทธิ (ส่งต่อไปเดือนถัดไปอัตโนมัติ)</span>
       <span id="endingBalance">฿0.00</span>
     </div>
-    <div style="margin-top:12px">
+    <div style="margin-top:10px">
       <label>หมายเหตุ / หมายเหตุค้างชำระ (สำหรับแจ้งลูกบ้าน)</label>
       <input type="text" id="masterNote" oninput="saveNoteOnly()">
     </div>
   </div>
 </div>
 
-<!-- Modal Popup -->
+<!-- Modal Popup ทั่วไป -->
 <div class="modal-overlay" id="detailModal">
   <div class="modal-box">
     <div class="modal-header">
       <h3 id="modalTitle">รายละเอียดข้อมูล</h3>
-      <button class="danger" style="padding:4px 10px;font-size:12px" onclick="closeModal()">ปิด</button>
+      <button class="danger" style="padding:4px 8px;font-size:11px" onclick="closeModal()">ปิด</button>
     </div>
-    <div class="modal-body" id="modalContent">
-      กำลังโหลดข้อมูล...
-    </div>
+    <div class="modal-body" id="modalContent">กำลังโหลด...</div>
     <div class="modal-footer">
       <button class="primary" onclick="closeModal()">ตกลง</button>
     </div>
   </div>
 </div>
 
+<!-- Modal Popup จัดการบ้านค้างชำระ -->
+<div class="modal-overlay" id="unpaidModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3 id="unpaidModalTitle">จัดการบ้านค้างชำระค่าส่วนกลาง</h3>
+      <button class="danger" style="padding:4px 8px;font-size:11px" onclick="closeUnpaidModal()">ปิด</button>
+    </div>
+    <div class="modal-body">
+      <p style="margin-top:0;color:var(--muted);font-size:12px;">บันทึกบ้านที่ค้างชำระ พร้อมระบุเดือนเริ่มต้น ปี และ <b>"จำนวนเดือนที่ค้างติดต่อกัน"</b> ระบบจะเพิ่มให้อัตโนมัติทันที</p>
+      
+      <div style="display:grid;grid-template-columns:1fr 100px 80px 80px 80px 80px 70px;gap:6px;margin-bottom:12px;" class="no-print">
+        <input type="text" id="upHouseNo" placeholder="บ้านเลขที่">
+        <select id="upMonth">
+          <option value="มกราคม">มกราคม</option><option value="กุมภาพันธ์">กุมภาพันธ์</option><option value="มีนาคม">มีนาคม</option>
+          <option value="เมษายน">เมษายน</option><option value="พฤษภาคม">พฤษภาคม</option><option value="มิถุนายน">มิถุนายน</option>
+          <option value="กรกฎาคม">กรกฎาคม</option><option value="สิงหาคม">สิงหาคม</option><option value="กันยายน">กันยายน</option>
+          <option value="ตุลาคม">ตุลาคม</option><option value="พฤศจิกายน">พฤศจิกายน</option><option value="ธันวาคม" selected>ธันวาคม</option>
+        </select>
+        <select id="upYear">
+          <option value="2569" selected>2569</option><option value="2570">2570</option><option value="2571">2571</option>
+          <option value="2572">2572</option><option value="2573">2573</option><option value="2574">2574</option>
+        </select>
+        <input type="number" id="upCount" placeholder="ค้าง(ด.)" value="1" min="1" title="จำนวนเดือนที่ค้างติดต่อกัน">
+        <input type="number" id="upPaid" placeholder="จ่ายแล้ว" value="0" step="0.01">
+        <input type="number" id="upRemaining" placeholder="คงเหลือ" value="500" step="0.01">
+        <button type="button" class="primary" onclick="addUnpaidHouse()">＋ เพิ่ม</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>บ้านเลขที่</th>
+              <th style="width:120px">ค้างเดือน</th>
+              <th style="width:90px">ปี พ.ศ.</th>
+              <th class="num" style="width:100px">จ่ายแล้ว (฿)</th>
+              <th class="num" style="width:100px">คงเหลือ (฿)</th>
+              <th class="no-print" style="width:60px;text-align:center">ลบ</th>
+            </tr>
+          </thead>
+          <tbody id="unpaidTableBody"></tbody>
+        </table>
+      </div>
+      <div style="margin-top:12px;font-weight:bold;text-align:right;font-size:15px;color:var(--danger)" id="unpaidTotalSum">
+        รวมยอดค้างคงเหลือสุทธิ: ฿0.00
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="primary" onclick="closeUnpaidModal()">บันทึกและปิด</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Popup จัดการทะเบียนเบิกจ่ายเงินสำรอง -->
+<div class="modal-overlay" id="reserveModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3 id="reserveModalTitle">ทะเบียนเบิกจ่ายเงินสำรอง</h3>
+      <button class="danger" style="padding:4px 8px;font-size:11px" onclick="closeReserveModal()">ปิด</button>
+    </div>
+    <div class="modal-body">
+      <p style="margin-top:0;color:var(--muted);font-size:12px;">ยอดเบิกจะลิงก์มาจากช่อง "เบิกเงินสำรอง" ในหน้าหลักอัตโนมัติ คุณสามารถบันทึกรายจ่ายจริงด้านล่างนี้ ระบบจะทบยอดคงเหลือส่งต่อไปเดือน/ปีถัดไปอัตโนมัติ</p>
+      
+      <div style="display:grid;grid-template-columns:2fr 100px 80px 100px 80px 70px;gap:6px;margin-bottom:12px;" class="no-print">
+        <input type="text" id="resDesc" placeholder="วัตถุประสงค์ / รายการจ่ายจริง">
+        <select id="resSMonth">
+          <option value="มกราคม">มกราคม</option><option value="กุมภาพันธ์">กุมภาพันธ์</option><option value="มีนาคม">มีนาคม</option>
+          <option value="เมษายน">เมษายน</option><option value="พฤษภาคม">พฤษภาคม</option><option value="มิถุนายน">มิถุนายน</option>
+          <option value="กรกฎาคม">กรกฎาคม</option><option value="สิงหาคม">สิงหาคม</option><option value="กันยายน">กันยายน</option>
+          <option value="ตุลาคม">ตุลาคม</option><option value="พฤศจิกายน">พฤศจิกายน</option><option value="ธันวาคม" selected>ธันวาคม</option>
+        </select>
+        <select id="resSYear">
+          <option value="2569" selected>2569</option><option value="2570">2570</option><option value="2571">2571</option><option value="2572">2572</option>
+        </select>
+        <input type="number" id="resSAmount" placeholder="ยอดจ่าย(฿)" step="0.01">
+        <button type="button" class="warning" style="color:white;font-weight:bold;" onclick="addReserveSpend()">＋ เพิ่มจ่าย</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>วัตถุประสงค์ / รายการจ่ายจริง</th>
+              <th style="width:120px">เดือนที่จ่าย</th>
+              <th style="width:90px">ปีจ่าย</th>
+              <th class="num" style="width:120px">ยอดจ่าย (฿)</th>
+              <th class="no-print" style="width:60px;text-align:center">ลบ</th>
+            </tr>
+          </thead>
+          <tbody id="reserveSpendTableBody"></tbody>
+        </table>
+      </div>
+      <div class="summary-box warning" style="margin-top:12px;">
+        <span id="reserveSummaryText">ยอดยกมา: ฿0.00 | ยอดเบิกหน้าหลัก: ฿0.00 | ยอดจ่ายรวม: ฿0.00</span>
+        <span id="reserveEndingBalance">ยอดเงินสำรองคงเหลือ: ฿0.00</span>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="primary" onclick="closeReserveModal()">บันทึกและปิด</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Popup ดูรายละเอียดเฉพาะบ้านหลังนั้น -->
+<div class="modal-overlay" id="houseDetailModal">
+  <div class="modal-box" style="max-width:500px">
+    <div class="modal-header">
+      <h3 id="houseDetailTitle">รายละเอียดบ้านเลขที่</h3>
+      <button class="danger" style="padding:4px 8px;font-size:11px" onclick="closeHouseDetailModal()">ปิด</button>
+    </div>
+    <div class="modal-body" id="houseDetailContent">
+      กำลังโหลด...
+    </div>
+    <div class="modal-footer">
+      <button class="primary" onclick="closeHouseDetailModal()">ตกลง</button>
+    </div>
+  </div>
+</div>
+
 <script>
-// ตั้งค่า Supabase
 const SUPABASE_URL = 'https://kvirkgpilwmmxpklimhv.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_JyqfeNC05khJoQY5239h9g_8V8IyjSr';
+const SUPABASE_KEY = '**_***********_**********************_********';
 const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 const monthNames = ["", "มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"];
+
+const defaultDefaultIncomes = [
+  {desc: "ค่าส่วนกลาง หลักละ 500 บาท", amount: 0, isDefault: true, unpaidHouses: []},
+  {desc: "ค่าน้ำประปาหมู่บ้าน", amount: 0, isDefault: true}
+];
+
+const defaultDefaultExpenses = [
+  {desc: "ค่า รปภ.", amount: 0, isDefault: true},
+  {desc: "ค่าไฟสาธารณะ", amount: 0, isDefault: true},
+  {desc: "ค่าไฟฟ้าปะปา", amount: 0, isDefault: true},
+  {desc: "ค่าสวัสดิการคณะกรรมการ", amount: 0, isDefault: true},
+  {desc: "เบิกเงินสำรอง", amount: 0, isDefault: true}
+];
 
 setInterval(() => {
   const now = new Date();
@@ -254,47 +399,35 @@ function toggleTheme(){
 document.body.setAttribute("data-theme", localStorage.getItem("master_theme") || "light");
 document.getElementById("themeBtn").textContent = (localStorage.getItem("master_theme") === "dark") ? "☀️ กลางวัน" : "🌙 กลางคืน";
 
-// ฐานข้อมูลเริ่มต้น
 let db = {
-  "2569-11": { endingBalance: 63114.31 },
-  "2569-12": {
-    images: [],
+  "2569-11": { 
+    endingBalance: 63114.31,
+    endingReserveBalance: 0.00,
     incomes: [
-      {desc: "ยอดเงินค่าส่วนกลาง + ค่าน้ำที่ได้รับจริง", amount: 39594.00},
-      {desc: "ลูกบ้านโอนเกิน", amount: 270.00},
-      {desc: "ลูกบ้านหลัง 9,12,21,24,17+58+63 ชำระช่วงมิ.ย.-ต.ค.69", amount: 4272.00}
+      {desc: "ค่าส่วนกลาง หลักละ 500 บาท", amount: 30000.00, isDefault: true, unpaidHouses: [
+        {houseNo: "12", month: "พฤศจิกายน", year: "2569", paid: 0, remaining: 500},
+        {houseNo: "17", month: "พฤศจิกายน", year: "2569", paid: 0, remaining: 500}
+      ]}
     ],
     expenses: [
-      {desc: "ค่า รปภ.", amount: 26000.00},
-      {desc: "ค่าไฟสาธารณะ", amount: 3374.39},
-      {desc: "ค่าไฟปะปา", amount: 1704.18},
-      {desc: "ค่าสวัสดิการคณะกรรมการ", amount: 3000.00},
-      {desc: "เบิกเงินสำรอง", amount: 5000.00}
+      {desc: "เบิกเงินสำรอง", amount: 0, isDefault: true}
     ],
-    note: "ค้างจ่ายค่าส่วนกลางในช่วง ม.ค.-ส.ค. 69 หลังที่ 12,17,24,38,46,50,58,63"
+    reserveSpends: []
   }
 };
 
-// โหลดข้อมูลทั้งหมดจาก Supabase เมื่อเปิดเว็บ
 async function initLoadDB(){
   try {
-    const { data, error } = await supabaseClient
-      .from('monthly_accounts')
-      .select('*');
-
+    const { data, error } = await supabaseClient.from('monthly_accounts').select('*');
     if (error) throw error;
-
     if (data && data.length > 0) {
-      data.forEach(row => {
-        db[row.month_key] = row.data;
-      });
+      data.forEach(row => { db[row.month_key] = row.data; });
       document.getElementById("syncStatus").textContent = "✅ เชื่อมต่อและซิงค์ข้อมูลกับ Supabase สำเร็จ";
     } else {
       await saveEntireDBToSupabase();
       document.getElementById("syncStatus").textContent = "✅ อัปโหลดข้อมูลเริ่มต้นขึ้น Supabase สำเร็จ";
     }
   } catch (err) {
-    console.error(err);
     document.getElementById("syncStatus").textContent = "⚠️ ไม่สามารถเชื่อมต่อ Supabase ได้ (ใช้งานแบบออฟไลน์ชั่วคราว)";
     document.getElementById("syncStatus").style.borderColor = "var(--danger)";
     document.getElementById("syncStatus").style.color = "var(--danger)";
@@ -305,31 +438,17 @@ async function initLoadDB(){
 async function saveDBToSupabase(monthKey){
   if (!db[monthKey]) return;
   try {
-    const { data: existing } = await supabaseClient
-      .from('monthly_accounts')
-      .select('id')
-      .eq('month_key', monthKey)
-      .single();
-
+    const { data: existing } = await supabaseClient.from('monthly_accounts').select('id').eq('month_key', monthKey).single();
     if (existing) {
-      await supabaseClient
-        .from('monthly_accounts')
-        .update({ data: db[monthKey], updated_at: new Date() })
-        .eq('month_key', monthKey);
+      await supabaseClient.from('monthly_accounts').update({ data: db[monthKey], updated_at: new Date() }).eq('month_key', monthKey);
     } else {
-      await supabaseClient
-        .from('monthly_accounts')
-        .insert([{ month_key: monthKey, data: db[monthKey] }]);
+      await supabaseClient.from('monthly_accounts').insert([{ month_key: monthKey, data: db[monthKey] }]);
     }
-  } catch (err) {
-    console.error("Save error:", err);
-  }
+  } catch (err) { console.error(err); }
 }
 
 async function saveEntireDBToSupabase(){
-  for (let key in db) {
-    await saveDBToSupabase(key);
-  }
+  for (let key in db) { await saveDBToSupabase(key); }
 }
 
 function getCurrentKey(){
@@ -341,18 +460,19 @@ function getCurrentKey(){
   return `${nextY}-${String(nextM).padStart(2, '0')}`;
 }
 
-function getPrevKey(m, y){
-  let prevM = m - 1;
-  let prevY = y;
-  if(prevM < 1){ prevM = 12; prevY -= 1; }
-  return `${prevY}-${String(prevM).padStart(2, '0')}`;
+function getPrecedingMonthKey(curKey){
+  let [y, m] = curKey.split("-").map(Number);
+  let pM = m - 1;
+  let pY = y;
+  if(pM < 1){ pM = 12; pY -= 1; }
+  return `${pY}-${String(pM).padStart(2, '0')}`;
 }
 
 function getEnding(targetKey){
   if(targetKey === "2569-11") return 63114.31;
   if(!db[targetKey]) return 0;
   let [y, m] = targetKey.split("-").map(Number);
-  let pKey = getPrevKey(m, y);
+  let pKey = getPrecedingMonthKey(targetKey);
   let prevBal = db[pKey] ? (db[pKey].endingBalance !== undefined ? db[pKey].endingBalance : getEnding(pKey)) : 0;
   
   let d = db[targetKey];
@@ -363,7 +483,42 @@ function getEnding(targetKey){
   return end;
 }
 
+function getEndingReserve(targetKey){
+  if(targetKey === "2569-11") return 0.00;
+  if(!db[targetKey]) return 0;
+  let [y, m] = targetKey.split("-").map(Number);
+  let pKey = getPrecedingMonthKey(targetKey);
+  let prevRes = db[pKey] ? (db[pKey].endingReserveBalance !== undefined ? db[pKey].endingReserveBalance : getEndingReserve(pKey)) : 0;
+  
+  let d = db[targetKey];
+  let expItem = d.expenses ? d.expenses.find(e => e.desc.includes("เบิกเงินสำรอง")) : null;
+  let curWithdraw = expItem ? (parseFloat(expItem.amount) || 0) : 0;
+  
+  let spends = d.reserveSpends || [];
+  let curSpend = spends.reduce((s, r) => s + (parseFloat(r.amount) || 0), 0);
+  
+  let endRes = (prevRes + curWithdraw) - curSpend;
+  db[targetKey].endingReserveBalance = endRes;
+  return endRes;
+}
+
+function findLatestAvailableUnpaid(curKey){
+  let keys = Object.keys(db).filter(k => k < curKey).sort();
+  if(keys.length === 0) return [];
+  for(let i = keys.length - 1; i >= 0; i--){
+    let pastData = db[keys[i]];
+    if(pastData && pastData.incomes){
+      let central = pastData.incomes.find(inc => inc.desc.includes("ค่าส่วนกลาง"));
+      if(central && central.unpaidHouses && central.unpaidHouses.length > 0){
+        return JSON.parse(JSON.stringify(central.unpaidHouses.filter(u => parseFloat(u.remaining) > 0)));
+      }
+    }
+  }
+  return [];
+}
+
 let currentPrevBal = 0;
+let currentPrevReserve = 0;
 let currentMonthStr = "";
 
 function changeMonth(){
@@ -375,6 +530,8 @@ function changeMonth(){
   currentPrevBal = getEnding(pKey);
   document.getElementById("prevBalance").value = currentPrevBal.toFixed(2);
 
+  currentPrevReserve = getEndingReserve(pKey);
+
   let [cY, cM] = curKey.split("-").map(Number);
   currentMonthStr = `${monthNames[cM]} ${cY}`;
 
@@ -383,12 +540,49 @@ function changeMonth(){
   document.getElementById("lblEndMonth").textContent = currentMonthStr;
 
   if(!db[curKey]){
-    db[curKey] = { images: [], incomes: [], expenses: [], note: "" };
+    let carriedUnpaid = findLatestAvailableUnpaid(curKey);
+    db[curKey] = { 
+      images: [], 
+      incomes: JSON.parse(JSON.stringify(defaultDefaultIncomes)), 
+      expenses: JSON.parse(JSON.stringify(defaultDefaultExpenses)), 
+      reserveSpends: [],
+      note: "" 
+    };
+    db[curKey].incomes.find(i => i.desc.includes("ค่าส่วนกลาง")).unpaidHouses = carriedUnpaid;
+  } else {
+    let curCentral = db[curKey].incomes.find(i => i.desc.includes("ค่าส่วนกลาง"));
+    if(curCentral && (!curCentral.unpaidHouses || curCentral.unpaidHouses.length === 0)){
+      curCentral.unpaidHouses = findLatestAvailableUnpaid(curKey);
+    }
+
+    if(!db[curKey].incomes) db[curKey].incomes = [];
+    defaultDefaultIncomes.forEach(def => {
+      let found = db[curKey].incomes.find(e => e.desc === def.desc);
+      if(!found){
+        db[curKey].incomes.unshift({ desc: def.desc, amount: 0, isDefault: true, unpaidHouses: [] });
+      } else {
+        found.isDefault = true;
+        if(!found.unpaidHouses) found.unpaidHouses = [];
+      }
+    });
+
+    if(!db[curKey].expenses) db[curKey].expenses = [];
+    defaultDefaultExpenses.forEach(def => {
+      let found = db[curKey].expenses.find(e => e.desc === def.desc);
+      if(!found){
+        db[curKey].expenses.unshift({ desc: def.desc, amount: 0, isDefault: true });
+      } else {
+        found.isDefault = true;
+      }
+    });
+
+    if(!db[curKey].reserveSpends) db[curKey].reserveSpends = [];
   }
 
   document.getElementById("masterNote").value = db[curKey].note || "";
   renderImages();
   renderTables();
+  renderReserveTable();
   calculateTotals();
 }
 
@@ -397,7 +591,7 @@ function openModal(type){
   let title = document.getElementById("modalTitle");
   let content = document.getElementById("modalContent");
   let curKey = getCurrentKey();
-  let d = db[curKey] || { incomes: [], expenses: [] };
+  let d = db[curKey] || { incomes: [], expenses: [], reserveSpends: [] };
 
   let totalInc = (d.incomes || []).reduce((s, x) => s + (parseFloat(x.amount)||0), 0);
   let totalExp = (d.expenses || []).reduce((s, x) => s + (parseFloat(x.amount)||0), 0);
@@ -405,35 +599,279 @@ function openModal(type){
 
   if(type === 'income'){
     title.textContent = `รายละเอียดรายรับประจำเดือน ${currentMonthStr}`;
-    content.innerHTML = `
-      <p><b>ยอดเงินยกมาตั้งต้น:</b> ${currentPrevBal.toLocaleString('th-TH',{minimumFractionDigits:2})} บาท</p>
-      <p><b>รายการรายรับทั้งหมด:</b></p>
-      <ul>` + (d.incomes.length ? d.incomes.map(x=>`<li>${x.desc}: <b>${x.amount.toLocaleString('th-TH',{minimumFractionDigits:2})} บาท</b></li>`).join('') : '<li>ไม่มีรายการ</li>') + `</ul>
-      <p style="margin-top:15px;color:var(--primary);font-weight:bold;">รวมรายรับสุทธิ: ฿${totalInc.toLocaleString('th-TH',{minimumFractionDigits:2})}</p>
-    `;
+    let central = d.incomes.find(i => i.desc.includes("ค่าส่วนกลาง"));
+    let grouped = groupUnpaidHouses(central ? central.unpaidHouses : []);
+
+    let unpaidText = "";
+    if(grouped.length > 0){
+      unpaidText = `<br><small style="color:var(--danger)">- บ้านค้างชำระ:<br>` + grouped.map(g => `&nbsp;&nbsp;• บ้าน ${g.houseNo} (ค้าง ${g.monthsCount} เดือน | คงเหลือรวม <b>${g.totalRemaining.toLocaleString('th-TH',{minimumFractionDigits:2})}฿</b>)`).join('<br>') + `</small>`;
+    }
+
+    content.innerHTML = `<p><b>ยอดเงินยกมาตั้งต้น:</b> ${currentPrevBal.toLocaleString('th-TH',{minimumFractionDigits:2})} บาท</p><p><b>รายการรายรับ:</b></p><ul>` + (d.incomes.length ? d.incomes.map(x=>`<li>${x.desc}: <b>${x.amount.toLocaleString('th-TH',{minimumFractionDigits:2})} บาท</b> ${x.desc.includes("ค่าส่วนกลาง") ? unpaidText : ''}</li>`).join('') : '<li>ไม่มีรายการ</li>') + `</ul><p style="margin-top:10px;color:var(--primary);font-weight:bold;">รวมรายรับสุทธิ: ฿${totalInc.toLocaleString('th-TH',{minimumFractionDigits:2})}</p>`;
   } else if(type === 'expense'){
     title.textContent = `รายละเอียดรายจ่ายประจำเดือน ${currentMonthStr}`;
-    content.innerHTML = `
-      <p><b>รายการรายจ่ายทั้งหมด:</b></p>
-      <ul>` + (d.expenses.length ? d.expenses.map(x=>`<li>${x.desc}: <b>${x.amount.toLocaleString('th-TH',{minimumFractionDigits:2})} บาท</b></li>`).join('') : '<li>ไม่มีรายการ</li>') + `</ul>
-      <p style="margin-top:15px;color:var(--danger);font-weight:bold;">รวมรายจ่ายสุทธิ: ฿${totalExp.toLocaleString('th-TH',{minimumFractionDigits:2})}</p>
-    `;
+    content.innerHTML = `<p><b>รายการรายจ่าย:</b></p><ul>` + (d.expenses.length ? d.expenses.map(x=>`<li>${x.desc}: <b>${x.amount.toLocaleString('th-TH',{minimumFractionDigits:2})} บาท</b></li>`).join('') : '<li>ไม่มีรายการ</li>') + `</ul><p style="margin-top:10px;color:var(--danger);font-weight:bold;">รวมรายจ่ายสุทธิ: ฿${totalExp.toLocaleString('th-TH',{minimumFractionDigits:2})}</p>`;
   } else if(type === 'ending'){
     title.textContent = `สรุปยอดคงเหลือสุทธิประจำเดือน ${currentMonthStr}`;
-    content.innerHTML = `
-      <p><b>ยอดยกมาจากเดือนก่อน:</b> +${currentPrevBal.toLocaleString('th-TH',{minimumFractionDigits:2})} บาท</p>
-      <p><b>ยอดรวมรายรับ:</b> +${totalInc.toLocaleString('th-TH',{minimumFractionDigits:2})} บาท</p>
-      <p><b>ยอดรวมรายจ่าย:</b> -${totalExp.toLocaleString('th-TH',{minimumFractionDigits:2})} บาท</p>
-      <hr style="border:0;border-top:1px solid var(--line);margin:15px 0">
-      <p style="font-size:16px;color:var(--success);font-weight:bold;">ยอดคงเหลือสุทธิ (ส่งต่อไปเดือนถัดไป): ฿${ending.toLocaleString('th-TH',{minimumFractionDigits:2})}</p>
-    `;
+    content.innerHTML = `<p><b>ยอดยกมา:</b> +${currentPrevBal.toLocaleString('th-TH',{minimumFractionDigits:2})} บาท</p><p><b>รายรับรวม:</b> +${totalInc.toLocaleString('th-TH',{minimumFractionDigits:2})} บาท</p><p><b>รายจ่ายรวม:</b> -${totalExp.toLocaleString('th-TH',{minimumFractionDigits:2})} บาท</p><hr style="border:0;border-top:1px solid var(--line);margin:10px 0"><p style="font-size:15px;color:var(--success);font-weight:bold;">ยอดคงเหลือสุทธิ: ฿${ending.toLocaleString('th-TH',{minimumFractionDigits:2})}</p>`;
   }
-
   modal.style.display = "flex";
 }
 
-function closeModal(){
-  document.getElementById("detailModal").style.display = "none";
+function closeModal(){ document.getElementById("detailModal").style.display = "none"; }
+
+function openReserveModal(){
+  document.getElementById("reserveModalTitle").textContent = `ทะเบียนเบิกจ่ายเงินสำรอง (${currentMonthStr})`;
+  renderReserveTable();
+  document.getElementById("reserveModal").style.display = "flex";
+}
+
+function closeReserveModal(){
+  document.getElementById("reserveModal").style.display = "none";
+}
+
+function openUnpaidModal(){
+  document.getElementById("unpaidModalTitle").textContent = `จัดการบ้านค้างชำระค่าส่วนกลาง (${currentMonthStr})`;
+  renderUnpaidTable();
+  document.getElementById("unpaidModal").style.display = "flex";
+}
+
+function closeUnpaidModal(){
+  document.getElementById("unpaidModal").style.display = "none";
+}
+
+function groupUnpaidHouses(unpaidList){
+  let map = {};
+  (unpaidList || []).forEach(item => {
+    if(!map[item.houseNo]){
+      map[item.houseNo] = { houseNo: item.houseNo, monthsCount: 0, totalRemaining: 0, records: [] };
+    }
+    map[item.houseNo].monthsCount += 1;
+    map[item.houseNo].totalRemaining += parseFloat(item.remaining) || 0;
+    map[item.houseNo].records.push(item);
+  });
+  return Object.values(map);
+}
+
+function renderUnpaidTable(){
+  let curKey = getCurrentKey();
+  let centralItem = db[curKey].incomes.find(i => i.desc.includes("ค่าส่วนกลาง"));
+  if(!centralItem) return;
+  if(!centralItem.unpaidHouses) centralItem.unpaidHouses = [];
+
+  let html = "";
+  let totalRemaining = 0;
+  centralItem.unpaidHouses.forEach((item, idx) => {
+    totalRemaining += parseFloat(item.remaining) || 0;
+    html += `<tr>
+      <td><input type="text" value="${item.houseNo}" oninput="updateUnpaid(${idx}, 'houseNo', this.value)"></td>
+      <td>
+        <select onchange="updateUnpaid(${idx}, 'month', this.value)">
+          <option value="มกราคม" ${item.month==='มกราคม'?'selected':''}>มกราคม</option>
+          <option value="กุมภาพันธ์" ${item.month==='กุมภาพันธ์'?'selected':''}>กุมภาพันธ์</option>
+          <option value="มีนาคม" ${item.month==='มีนาคม'?'selected':''}>มีนาคม</option>
+          <option value="เมษายน" ${item.month==='เมษายน'?'selected':''}>เมษายน</option>
+          <option value="พฤษภาคม" ${item.month==='พฤษภาคม'?'selected':''}>พฤษภาคม</option>
+          <option value="มิถุนายน" ${item.month==='มิถุนายน'?'selected':''}>มิถุนายน</option>
+          <option value="กรกฎาคม" ${item.month==='กรกฎาคม'?'selected':''}>กรกฎาคม</option>
+          <option value="สิงหาคม" ${item.month==='สิงหาคม'?'selected':''}>สิงหาคม</option>
+          <option value="กันยายน" ${item.month==='กันยายน'?'selected':''}>กันยายน</option>
+          <option value="ตุลาคม" ${item.month==='ตุลาคม'?'selected':''}>ตุลาคม</option>
+          <option value="พฤศจิกายน" ${item.month==='พฤศจิกายน'?'selected':''}>พฤศจิกายน</option>
+          <option value="ธันวาคม" ${item.month==='ธันวาคม'?'selected':''}>ธันวาคม</option>
+        </select>
+      </td>
+      <td>
+        <select onchange="updateUnpaid(${idx}, 'year', this.value)">
+          <option value="2569" ${item.year==='2569'?'selected':''}>2569</option>
+          <option value="2570" ${item.year==='2570'?'selected':''}>2570</option>
+          <option value="2571" ${item.year==='2571'?'selected':''}>2571</option>
+          <option value="2572" ${item.year==='2572'?'selected':''}>2572</option>
+          <option value="2573" ${item.year==='2573'?'selected':''}>2573</option>
+        </select>
+      </td>
+      <td class="num"><input type="number" value="${item.paid}" step="0.01" style="text-align:right" oninput="updateUnpaid(${idx}, 'paid', this.value)"></td>
+      <td class="num"><input type="number" value="${item.remaining}" step="0.01" style="text-align:right;font-weight:bold;color:var(--danger)" oninput="updateUnpaid(${idx}, 'remaining', this.value)"></td>
+      <td class="no-print" style="text-align:center"><button class="danger" style="padding:4px 8px;font-size:11px" onclick="removeUnpaidHouse(${idx})">ลบ</button></td>
+    </tr>`;
+  });
+  document.getElementById("unpaidTableBody").innerHTML = html || `<tr><td colspan="6" style="text-align:center;color:var(--muted)">ยังไม่มีข้อมูลบ้านค้างชำระ</td></tr>`;
+  document.getElementById("unpaidTotalSum").textContent = `รวมยอดค้างคงเหลือสุทธิ: ฿${totalRemaining.toLocaleString('th-TH',{minimumFractionDigits:2})}`;
+}
+
+function renderReserveTable(){
+  let curKey = getCurrentKey();
+  let d = db[curKey];
+  if(!d.reserveSpends) d.reserveSpends = [];
+
+  let html = "";
+  let totalSpend = 0;
+
+  d.reserveSpends.forEach((item, idx) => {
+    totalSpend += parseFloat(item.amount) || 0;
+    html += `<tr>
+      <td><input type="text" value="${item.desc}" oninput="updateReserveSpend(${idx}, 'desc', this.value)"></td>
+      <td>
+        <select onchange="updateReserveSpend(${idx}, 'month', this.value)">
+          <option value="มกราคม" ${item.month==='มกราคม'?'selected':''}>มกราคม</option>
+          <option value="กุมภาพันธ์" ${item.month==='กุมภาพันธ์'?'selected':''}>กุมภาพันธ์</option>
+          <option value="มีนาคม" ${item.month==='มีนาคม'?'selected':''}>มีนาคม</option>
+          <option value="เมษายน" ${item.month==='เมษายน'?'selected':''}>เมษายน</option>
+          <option value="พฤษภาคม" ${item.month==='พฤษภาคม'?'selected':''}>พฤษภาคม</option>
+          <option value="มิถุนายน" ${item.month==='มิถุนายน'?'selected':''}>มิถุนายน</option>
+          <option value="กรกฎาคม" ${item.month==='กรกฎาคม'?'selected':''}>กรกฎาคม</option>
+          <option value="สิงหาคม" ${item.month==='สิงหาคม'?'selected':''}>สิงหาคม</option>
+          <option value="กันยายน" ${item.month==='กันยายน'?'selected':''}>กันยายน</option>
+          <option value="ตุลาคม" ${item.month==='ตุลาคม'?'selected':''}>ตุลาคม</option>
+          <option value="พฤศจิกายน" ${item.month==='พฤศจิกายน'?'selected':''}>พฤศจิกายน</option>
+          <option value="ธันวาคม" ${item.month==='ธันวาคม'?'selected':''}>ธันวาคม</option>
+        </select>
+      </td>
+      <td>
+        <select onchange="updateReserveSpend(${idx}, 'year', this.value)">
+          <option value="2569" ${item.year==='2569'?'selected':''}>2569</option>
+          <option value="2570" ${item.year==='2570'?'selected':''}>2570</option>
+          <option value="2571" ${item.year==='2571'?'selected':''}>2571</option>
+          <option value="2572" ${item.year==='2572'?'selected':''}>2572</option>
+        </select>
+      </td>
+      <td class="num"><input type="number" value="${item.amount}" step="0.01" style="text-align:right;color:var(--danger)" oninput="updateReserveSpend(${idx}, 'amount', this.value)"></td>
+      <td class="no-print" style="text-align:center"><button class="danger" style="padding:4px 8px;font-size:11px" onclick="removeReserveSpend(${idx})">ลบ</button></td>
+    </tr>`;
+  });
+  document.getElementById("reserveSpendTableBody").innerHTML = html || `<tr><td colspan="5" style="text-align:center;color:var(--muted)">ยังไม่มีรายการจ่ายจริงในเดือนนี้</td></tr>`;
+
+  let expItem = d.expenses ? d.expenses.find(e => e.desc.includes("เบิกเงินสำรอง")) : null;
+  let curWithdraw = expItem ? (parseFloat(expItem.amount) || 0) : 0;
+  let endingRes = (currentPrevReserve + curWithdraw) - totalSpend;
+  d.endingReserveBalance = endingRes;
+
+  document.getElementById("reserveSummaryText").textContent = `ยอดยกมา: ฿${currentPrevReserve.toLocaleString('th-TH',{minimumFractionDigits:2})} | ยอดเบิกหน้าหลัก: ฿${curWithdraw.toLocaleString('th-TH',{minimumFractionDigits:2})} | ยอดจ่ายรวม: ฿${totalSpend.toLocaleString('th-TH',{minimumFractionDigits:2})}`;
+  document.getElementById("reserveEndingBalance").textContent = `ยอดเงินสำรองคงเหลือ: ฿${endingRes.toLocaleString('th-TH',{minimumFractionDigits:2})}`;
+  saveDB();
+}
+
+function addReserveSpend(){
+  let desc = document.getElementById("resDesc").value.trim();
+  let month = document.getElementById("resSMonth").value;
+  let year = document.getElementById("resSYear").value;
+  let amount = parseFloat(document.getElementById("resSAmount").value) || 0;
+
+  if(!desc){ alert("กรุณากรอกวัตถุประสงค์ / รายการ"); return; }
+
+  let curKey = getCurrentKey();
+  let d = db[curKey];
+  if(!d.reserveSpends) d.reserveSpends = [];
+  d.reserveSpends.push({ desc, month, year, amount });
+
+  document.getElementById("resDesc").value = "";
+  document.getElementById("resSAmount").value = "";
+  saveDB();
+  renderReserveTable();
+}
+
+function updateReserveSpend(idx, field, val){
+  let curKey = getCurrentKey();
+  let d = db[curKey];
+  if(d.reserveSpends && d.reserveSpends[idx]){
+    d.reserveSpends[idx][field] = (field === 'amount') ? (parseFloat(val) || 0) : val;
+    saveDB();
+    renderReserveTable();
+  }
+}
+
+function removeReserveSpend(idx){
+  let curKey = getCurrentKey();
+  let d = db[curKey];
+  if(d.reserveSpends){
+    d.reserveSpends.splice(idx, 1);
+    saveDB();
+    renderReserveTable();
+  }
+}
+
+function addUnpaidHouse(){
+  let houseNo = document.getElementById("upHouseNo").value.trim();
+  let startMonthName = document.getElementById("upMonth").value;
+  let startYear = parseInt(document.getElementById("upYear").value);
+  let count = parseInt(document.getElementById("upCount").value) || 1;
+  let paid = parseFloat(document.getElementById("upPaid").value) || 0;
+  let remaining = parseFloat(document.getElementById("upRemaining").value) || 500;
+  if(!houseNo){ alert("กรุณากรอกเลขที่บ้าน"); return; }
+
+  let curKey = getCurrentKey();
+  let centralItem = db[curKey].incomes.find(i => i.desc.includes("ค่าส่วนกลาง"));
+  if(centralItem){
+    if(!centralItem.unpaidHouses) centralItem.unpaidHouses = [];
+    
+    let startMonthIdx = monthNames.indexOf(startMonthName);
+    
+    for(let i = 0; i < count; i++){
+      let tMonthIdx = startMonthIdx + i;
+      let tYear = startYear;
+      while(tMonthIdx > 12){
+        tMonthIdx -= 12;
+        tYear += 1;
+      }
+      let tMonthName = monthNames[tMonthIdx];
+      centralItem.unpaidHouses.push({ houseNo, month: tMonthName, year: String(tYear), paid, remaining });
+    }
+
+    document.getElementById("upHouseNo").value = "";
+    document.getElementById("upCount").value = "1";
+    document.getElementById("upPaid").value = "0";
+    document.getElementById("upRemaining").value = "500";
+    saveDB();
+    renderUnpaidTable();
+    renderTables();
+  }
+}
+
+function updateUnpaid(idx, field, val){
+  let curKey = getCurrentKey();
+  let centralItem = db[curKey].incomes.find(i => i.desc.includes("ค่าส่วนกลาง"));
+  if(centralItem && centralItem.unpaidHouses[idx]){
+    centralItem.unpaidHouses[idx][field] = (field === 'houseNo' || field === 'month' || field === 'year') ? val : (parseFloat(val) || 0);
+    saveDB();
+    renderUnpaidTable();
+    renderTables();
+  }
+}
+
+function removeUnpaidHouse(idx){
+  let curKey = getCurrentKey();
+  let centralItem = db[curKey].incomes.find(i => i.desc.includes("ค่าส่วนกลาง"));
+  if(centralItem && centralItem.unpaidHouses){
+    centralItem.unpaidHouses.splice(idx, 1);
+    saveDB();
+    renderUnpaidTable();
+    renderTables();
+  }
+}
+
+function openHouseDetail(houseNo){
+  let curKey = getCurrentKey();
+  let centralItem = db[curKey].incomes.find(i => i.desc.includes("ค่าส่วนกลาง"));
+  if(!centralItem || !centralItem.unpaidHouses) return;
+
+  let records = centralItem.unpaidHouses.filter(u => u.houseNo === houseNo);
+  let totalRem = records.reduce((s, r) => s + (parseFloat(r.remaining) || 0), 0);
+
+  document.getElementById("houseDetailTitle").textContent = `รายละเอียดบ้านเลขที่ ${houseNo}`;
+  
+  let html = `<p><b>รายการเดือนที่ค้างชำระ:</b></p><ul>`;
+  records.forEach(r => {
+    html += `<li>เดือน <b>${r.month} ${r.year}</b> | จ่ายแล้ว: ${r.paid}฿ | คงเหลือ: <b style="color:var(--danger)">${r.remaining}฿</b></li>`;
+  });
+  html += `</ul><hr style="border:0;border-top:1px solid var(--line);margin:10px 0">`;
+  html += `<p style="font-size:15px;color:var(--danger);font-weight:bold;text-align:right;">รวมยอดค้างสุทธิ: ฿${totalRem.toLocaleString('th-TH',{minimumFractionDigits:2})}</p>`;
+
+  document.getElementById("houseDetailContent").innerHTML = html;
+  document.getElementById("houseDetailModal").style.display = "flex";
+}
+
+function closeHouseDetailModal(){
+  document.getElementById("houseDetailModal").style.display = "none";
 }
 
 function renderTables(){
@@ -442,20 +880,53 @@ function renderTables(){
 
   let incHtml = "";
   (d.incomes || []).forEach((item, idx) => {
-    incHtml += `<tr>
-      <td><input type="text" value="${item.desc}" oninput="updateData('incomes', ${idx}, 'desc', this.value)"></td>
+    let isDef = item.isDefault;
+    let rowClass = isDef ? "default-row" : "";
+    let isCentral = item.desc.includes("ค่าส่วนกลาง");
+    
+    let actionBtn = "";
+    if(isCentral){
+      actionBtn = `<button class="warning" style="padding:5px 10px;font-size:12px;font-weight:bold" onclick="openUnpaidModal()">🔍 ดูรายละเอียดบ้านค้าง</button>`;
+    } else if(isDef){
+      actionBtn = `<span style="font-size:11px;color:var(--muted)">รายการหลัก</span>`;
+    } else {
+      actionBtn = `<button class="danger" style="padding:4px 8px;font-size:11px" onclick="removeItem('incomes', ${idx})">ลบ</button>`;
+    }
+
+    let unpaidSummaryHtml = "";
+    if(isCentral && item.unpaidHouses && item.unpaidHouses.length > 0){
+      let grouped = groupUnpaidHouses(item.unpaidHouses);
+      let grandTotalRemaining = item.unpaidHouses.reduce((sum, u) => sum + (parseFloat(u.remaining) || 0), 0);
+
+      unpaidSummaryHtml = `<div style="margin-top:6px;font-size:12px;color:var(--danger);background:rgba(239,68,68,0.08);padding:8px;border-radius:6px;">
+        <b>⚠️ บ้านค้างชำระ (คลิกที่บ้านเพื่อดูรายละเอียด):</b><br>` + 
+        grouped.map(g => `• <a href="javascript:void(0)" onclick="openHouseDetail('${g.houseNo}')" style="color:var(--danger);font-weight:bold;text-decoration:underline;">บ้านเลขที่ ${g.houseNo}</a> ค้างรวม ${g.monthsCount} เดือน | คงเหลือรวม <b>${g.totalRemaining.toLocaleString('th-TH',{minimumFractionDigits:2})}฿</b>`).join('<br>') + 
+        `<hr style="border:0;border-top:1px dashed var(--danger);margin:6px 0">` +
+        `<div style="text-align:right;font-weight:bold;font-size:13px;">รวมยอดบ้านค้างทั้งหมด: ฿${grandTotalRemaining.toLocaleString('th-TH',{minimumFractionDigits:2})}</div>` +
+        `</div>`;
+    }
+
+    incHtml += `<tr class="${rowClass}">
+      <td>
+        <input type="text" value="${item.desc}" ${isDef ? 'readonly title="รายการหลักประจำเดือน ไม่สามารถแก้ไขชื่อได้"' : ''} oninput="updateData('incomes', ${idx}, 'desc', this.value)">
+        ${unpaidSummaryHtml}
+      </td>
       <td class="num"><input type="number" value="${item.amount}" step="0.01" oninput="updateData('incomes', ${idx}, 'amount', this.value)"></td>
-      <td class="no-print"><button class="danger" onclick="removeItem('incomes', ${idx})">ลบ</button></td>
+      <td class="no-print" style="text-align:center">${actionBtn}</td>
     </tr>`;
   });
   document.getElementById("incomeTableBody").innerHTML = incHtml;
 
   let expHtml = "";
   (d.expenses || []).forEach((item, idx) => {
-    expHtml += `<tr>
-      <td><input type="text" value="${item.desc}" oninput="updateData('expenses', ${idx}, 'desc', this.value)"></td>
+    let isDef = item.isDefault;
+    let rowClass = isDef ? "default-row" : "";
+    let deleteBtn = isDef ? `<span style="font-size:11px;color:var(--muted)">รายการหลัก</span>` : `<button class="danger" style="padding:4px 8px;font-size:11px" onclick="removeItem('expenses', ${idx})">ลบ</button>`;
+    
+    expHtml += `<tr class="${rowClass}">
+      <td><input type="text" value="${item.desc}" ${isDef ? 'readonly title="รายการหลักประจำเดือน ไม่สามารถแก้ไขชื่อได้"' : ''} oninput="updateData('expenses', ${idx}, 'desc', this.value)"></td>
       <td class="num"><input type="number" value="${item.amount}" step="0.01" oninput="updateData('expenses', ${idx}, 'amount', this.value)"></td>
-      <td class="no-print"><button class="danger" onclick="removeItem('expenses', ${idx})">ลบ</button></td>
+      <td class="no-print" style="text-align:center">${deleteBtn}</td>
     </tr>`;
   });
   document.getElementById("expenseTableBody").innerHTML = expHtml;
@@ -465,11 +936,16 @@ function updateData(type, idx, field, val){
   let curKey = getCurrentKey();
   db[curKey][type][idx][field] = field === 'amount' ? (parseFloat(val) || 0) : val;
   saveDB();
+  renderReserveTable();
   calculateTotals();
 }
 
 function removeItem(type, idx){
   let curKey = getCurrentKey();
+  if(db[curKey][type][idx].isDefault) {
+    alert("ไม่สามารถลบรายการหลักประจำเดือนได้");
+    return;
+  }
   db[curKey][type].splice(idx, 1);
   saveDB();
   renderTables();
@@ -480,11 +956,9 @@ function addIncome(){
   let desc = document.getElementById("newIncDesc").value.trim();
   let amount = parseFloat(document.getElementById("newIncVal").value) || 0;
   if(!desc){ alert("กรุณากรอกชื่อรายการรายรับ"); return; }
-
   let curKey = getCurrentKey();
   if(!db[curKey].incomes) db[curKey].incomes = [];
-  db[curKey].incomes.push({ desc, amount });
-
+  db[curKey].incomes.push({ desc, amount, isDefault: false });
   document.getElementById("newIncDesc").value = "";
   document.getElementById("newIncVal").value = "";
   saveDB();
@@ -496,11 +970,9 @@ function addExpense(){
   let desc = document.getElementById("newExpDesc").value.trim();
   let amount = parseFloat(document.getElementById("newExpVal").value) || 0;
   if(!desc){ alert("กรุณากรอกชื่อรายการรายจ่าย"); return; }
-
   let curKey = getCurrentKey();
   if(!db[curKey].expenses) db[curKey].expenses = [];
-  db[curKey].expenses.push({ desc, amount });
-
+  db[curKey].expenses.push({ desc, amount, isDefault: false });
   document.getElementById("newExpDesc").value = "";
   document.getElementById("newExpVal").value = "";
   saveDB();
@@ -540,15 +1012,15 @@ function renderImages(){
   let d = db[curKey];
   let container = document.getElementById("imageContainer");
   if(!d.images || d.images.length === 0){
-    container.innerHTML = `<span style="color:var(--muted);font-size:12px">ยังไม่มีรูปภาพเอกสารในเดือนนี้</span>`;
+    container.innerHTML = `<span style="color:var(--muted);font-size:11px">ยังไม่มีรูปภาพเอกสารในเดือนนี้</span>`;
     return;
   }
   let html = "";
   d.images.forEach((img, idx) => {
     html += `<div class="img-card">
       <img src="${img.src}" alt="${img.title}" onclick="window.open('${img.src}')" title="คลิกดูรูปใหญ่">
-      <p style="font-size:12px;margin:6px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${img.title}</p>
-      <button onclick="delImage(${idx})">ลบรูป</button>
+      <p style="font-size:11px;margin:4px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${img.title}</p>
+      <button onclick="delImage(${idx})">ลบ</button>
     </div>`;
   });
   container.innerHTML = html;
@@ -588,15 +1060,49 @@ function exportAsImage(){
 
   html2canvas(captureElement, { scale: 2, useCORS: true }).then(canvas => {
     noPrints.forEach(el => el.style.display = "");
-
     let link = document.createElement("a");
     link.download = `TheMasterHouse_Financial_${currentMonthStr.replace(' ', '_')}.png`;
     link.href = canvas.toDataURL("image/png");
     link.click();
   }).catch(err => {
     noPrints.forEach(el => el.style.display = "");
-    alert("เกิดข้อผิดพลาดในการบันทึกรูปภาพ กรุณาลองใหม่อีกครั้ง");
+    alert("เกิดข้อผิดพลาดในการบันทึกรูปภาพ");
   });
+}
+
+async function exportAsPDF(){
+  const { jsPDF } = window.jspdf;
+  const captureElement = document.getElementById("captureArea");
+  const noPrints = document.querySelectorAll(".no-print");
+  noPrints.forEach(el => el.style.display = "none");
+
+  try {
+    const canvas = await html2canvas(captureElement, { scale: 2, useCORS: true });
+    noPrints.forEach(el => el.style.display = "");
+
+    const imgData = canvas.toDataURL('image/png');
+    const pdf = new jsPDF('p', 'mm', 'a4');
+    const pdfWidth = pdf.internal.pageSize.getWidth();
+    const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
+
+    let heightLeft = pdfHeight;
+    let position = 0;
+
+    pdf.addImage(imgData, 'PNG', 0, position, pdfWidth, pdfHeight);
+    heightLeft -= pdf.internal.pageSize.getHeight();
+
+    while (heightLeft >= 0) {
+      position = heightLeft - pdfHeight;
+      pdf.addPage();
+      pdf.addImage(imgData, 'PNG', 0, position, pdfWidth, pdfHeight);
+      heightLeft -= pdf.internal.pageSize.getHeight();
+    }
+
+    pdf.save(`TheMasterHouse_Financial_${currentMonthStr.replace(' ', '_')}.pdf`);
+  } catch (err) {
+    noPrints.forEach(el => el.style.display = "");
+    alert("เกิดข้อผิดพลาดในการสร้างไฟล์ PDF");
+  }
 }
 
 initLoadDB();
