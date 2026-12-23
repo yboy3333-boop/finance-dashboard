@@ -18,7 +18,7 @@
 }
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:Arial,"Noto Sans Thai",sans-serif;padding:15px;transition:background .3s,color .3s}
-.container{max-width:1100px;margin:0 auto}
+.container{max-width:1200px;margin:0 auto}
 header{display:flex;justify-content:space-between;align-items:center;background:var(--panel);padding:15px;border-radius:12px;border:1px solid var(--line);margin-bottom:15px;box-shadow:0 4px 6px -1px rgba(0,0,0,0.05);flex-wrap:wrap;gap:15px}
 .brand h1{margin:0;font-size:20px;color:var(--primary)}
 .brand p{margin:4px 0 0;font-size:12px;color:var(--muted)}
@@ -52,7 +52,7 @@ label{display:block;font-size:11px;font-weight:bold;margin-bottom:4px;color:var(
 input,select{width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);font-size:13px}
 input[readonly]{background:var(--bg);opacity:0.8;cursor:not-allowed}
 .table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
-table{width:100%;border-collapse:collapse;margin-top:10px;min-width:650px}
+table{width:100%;border-collapse:collapse;margin-top:10px;min-width:850px}
 th,td{padding:8px;text-align:left;border-bottom:1px solid var(--line);font-size:13px}
 th{background:var(--bg);font-weight:bold}
 td.num,th.num{text-align:right}
@@ -78,11 +78,22 @@ td.num,th.num{text-align:right}
 .modal-body{padding:15px;font-size:13px;line-height:1.6;overflow-y:auto;flex:1}
 .modal-footer{padding:12px 15px;border-top:1px solid var(--line);text-align:right}
 
+/* Image Modal Specific */
+.image-modal-overlay{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.85);z-index:99999;justify-content:center;align-items:center;padding:20px}
+.image-modal-content{position:relative;max-width:90vw;max-height:90vh;text-align:center}
+.image-modal-content img{max-width:100%;max-height:85vh;border-radius:8px;border:2px solid #fff;object-fit:contain;background:#000}
+.image-modal-close{position:absolute;top:-40px;right:0;background:var(--danger);color:white;border:none;padding:6px 14px;font-weight:bold;border-radius:6px;cursor:pointer;font-size:14px}
+
+.water-input-grid{display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:8px;margin-bottom:12px;align-items:center}
+.unpaid-input-grid{display:grid;grid-template-columns:1fr 120px 90px 80px 90px 90px auto;gap:8px;margin-bottom:12px;align-items:center}
+
 @media(max-width:768px){
   body{padding:8px}
   header{flex-direction:column;align-items:flex-start;padding:12px}
   .header-right{width:100%;justify-content:space-between}
   .form-grid{grid-template-columns:1fr}
+  .water-input-grid{grid-template-columns:1fr}
+  .unpaid-input-grid{grid-template-columns:1fr}
   .actions{width:100%;justify-content:space-between}
   .actions button{flex:1;padding:8px 6px;font-size:12px}
   input,select{font-size:16px !important}
@@ -97,7 +108,8 @@ td.num,th.num{text-align:right}
 </head>
 <body data-theme="light">
 
-<div class="container" id="captureArea">
+<!-- หน้าหลัก Dashboard -->
+<div class="container" id="mainDashboardView">
   <header>
     <div class="brand">
       <h1>The Master House (หมู่บ้านเดอะมาสเตอร์เฮ้าส์)</h1>
@@ -107,6 +119,9 @@ td.num,th.num{text-align:right}
       <div class="clock-box" id="liveClock">กำลังโหลดเวลา...</div>
       <div class="actions">
         <button onclick="toggleTheme()" class="no-print" id="themeBtn">🌙 กลางคืน</button>
+        <button class="success" onclick="switchView('residentReport')" class="no-print" style="color:white;font-weight:bold;">📢 รายงานส่งลูกบ้าน (เต็มจอ)</button>
+        <button class="primary" onclick="switchView('water')" class="no-print" style="background:#0284c7;color:white">💧 ค่าน้ำประปา</button>
+        <button class="danger" onclick="switchView('unpaid')" class="no-print" style="color:white;font-weight:bold;">⚠️ บ้านค้างชำระ</button>
         <button class="warning" onclick="openReserveModal()" class="no-print" style="color:white">💰 เงินสำรอง</button>
         <button class="success" onclick="exportAsImage()" class="no-print">📸 บันทึกรูป</button>
         <button class="warning" onclick="exportAsPDF()" class="no-print" style="color:white">📄 บันทึก PDF</button>
@@ -145,14 +160,19 @@ td.num,th.num{text-align:right}
         <input type="number" id="prevBalance" step="0.01" readonly>
       </div>
     </div>
-    <div style="margin-top:12px;border-top:1px dashed var(--line);padding-top:10px">
-      <label>แนบไฟล์เอกสาร / รูปภาพสมุดบัญชีประจำเดือนนี้</label>
-      <div class="image-gallery" id="imageContainer"></div>
-      <div style="margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap" class="no-print">
-        <input type="text" id="imgTitle" placeholder="ชื่อรูปภาพ (เช่น สมุดบัญชีหน้าแรก)" style="flex:2;min-width:140px">
-        <input type="file" id="imgFile" accept="image/*" style="flex:2;min-width:140px">
-        <button type="button" class="primary" onclick="addImage()" style="flex:1">＋ เพิ่มรูป</button>
-      </div>
+  </div>
+
+  <!-- คลังเอกสารและรูปภาพ (Document Repository) แยกเป็นสัดส่วน -->
+  <div class="panel" style="border:2px solid var(--primary);">
+    <h2 style="color:var(--primary);">
+      <span>📁 คลังเอกสารและรูปภาพ (Document Repository)</span>
+      <span style="font-size:12px;color:var(--muted);font-weight:normal;">ศูนย์รวมจัดเก็บสมุดบัญชีและเอกสารประจำเดือน (รองรับลิงก์ Google Drive)</span>
+    </h2>
+    <div class="image-gallery" id="imageContainer"></div>
+    <div style="margin-top:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap" class="no-print">
+      <input type="text" id="imgTitle" placeholder="ชื่อรูป / เอกสาร (เช่น สมุดบัญชีหน้าแรก)" style="flex:1;min-width:160px">
+      <input type="text" id="imgUrl" placeholder="วางลิงก์รูปภาพ หรือ Google Drive" style="flex:2;min-width:220px">
+      <button type="button" class="primary" onclick="addImage()" style="flex:0 0 110px;font-weight:bold;">＋ เพิ่มรูปภาพ</button>
     </div>
   </div>
 
@@ -231,6 +251,234 @@ td.num,th.num{text-align:right}
   </div>
 </div>
 
+<!-- หน้าเต็มจอรายงานสรุปสำหรับลูกบ้าน (Full Page Resident Report) -->
+<div class="container" id="residentReportPageView" style="display:none;">
+  <header>
+    <div class="brand">
+      <h1 style="color:#10b981">📢 รายงานสรุปการเงินประจำเดือนสำหรับลูกบ้าน</h1>
+      <p>สรุปภาพรวมรายรับ รายจ่าย และยอดเงินคงเหลือสุทธิอย่างโปร่งใส</p>
+    </div>
+    <div class="header-right">
+      <button class="success" onclick="exportResidentReportImage()" style="font-weight:bold;">📸 บันทึกรูปรายงานส่ง LINE</button>
+      <button class="primary" onclick="switchView('dashboard')" style="font-weight:bold;">⬅️ กลับหน้าหลักบัญชี</button>
+    </div>
+  </header>
+
+  <div class="panel" id="residentReportCaptureArea" style="background:var(--panel);padding:30px;border-radius:12px;">
+    <div id="residentReportContentFull"></div>
+  </div>
+</div>
+
+<!-- หน้าเต็มจอจัดการค่าน้ำประปา (Full Page View) -->
+<div class="container" id="waterPageView" style="display:none;">
+  <header>
+    <div class="brand">
+      <h1 style="color:#0284c7">💧 ระบบจัดการค่าน้ำประปาหมู่บ้าน</h1>
+      <p>บันทึกมิเตอร์น้ำ คำนวณค่าน้ำ + ส่วนกลาง + ค่าขยะ + อื่นๆ และออกบิลรายบ้าน</p>
+    </div>
+    <div class="header-right">
+      <button class="primary" onclick="switchView('dashboard')" style="font-weight:bold;">⬅️ กลับหน้าหลักบัญชี</button>
+    </div>
+  </header>
+
+  <div class="panel">
+    <h2>
+      <span>ตั้งค่าและเลือกช่วงเวลาค่าน้ำประปา</span>
+      <span style="font-size:13px;color:var(--muted)">ระบบลิงก์มิเตอร์เดือนต่อเดือนอัตโนมัติ</span>
+    </h2>
+    <div class="form-grid">
+      <div>
+        <label>เลือกเดือน</label>
+        <select id="waterSelMonth" onchange="changeWaterPeriod()">
+          <option value="1">มกราคม</option><option value="2">กุมภาพันธ์</option><option value="3">มีนาคม</option>
+          <option value="4">เมษายน</option><option value="5">พฤษภาคม</option><option value="6">มิถุนายน</option>
+          <option value="7">กรกฎาคม</option><option value="8">สิงหาคม</option><option value="9">กันยายน</option>
+          <option value="10">ตุลาคม</option><option value="11" selected>พฤศจิกายน</option><option value="12">ธันวาคม</option>
+        </select>
+      </div>
+      <div>
+        <label>เลือกปี พ.ศ.</label>
+        <select id="waterSelYear" onchange="changeWaterPeriod()">
+          <option value="2569" selected>2569</option><option value="2570">2570</option>
+          <option value="2571">2571</option><option value="2572">2572</option><option value="2573">2573</option>
+          <option value="2574">2574</option><option value="2575">2575</option><option value="2576">2576</option>
+        </select>
+      </div>
+      <div>
+        <label>ราคาน้ำต่อยูนิต (บาท)</label>
+        <input type="number" id="waterRateInput" value="18" step="0.5" oninput="updateWaterRate(this.value)">
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>
+      <span>ตารางบันทึกมิเตอร์น้ำและค่าใช้จ่ายประจำเดือน <span id="waterPageMonthTitle" style="color:var(--primary)">...</span></span>
+    </h2>
+    
+    <div class="water-input-grid no-print" style="background:var(--bg);border:1px solid var(--line);padding:12px;border-radius:8px;">
+      <div>
+        <label>บ้านเลขที่</label>
+        <input type="text" id="waterHouseNo" placeholder="เช่น 12">
+      </div>
+      <div>
+        <label>มิเตอร์เดือนก่อน</label>
+        <input type="number" id="waterPrev" placeholder="0.0" step="0.1">
+      </div>
+      <div>
+        <label>มิเตอร์ปัจจุบัน</label>
+        <input type="number" id="waterCurr" placeholder="0.0" step="0.1">
+      </div>
+      <div style="display:flex;align-items:flex-end;height:100%;">
+        <button type="button" class="primary" onclick="addWaterHouse()" style="width:100%;padding:9px 15px;font-weight:bold;">＋ เพิ่มบ้าน</button>
+      </div>
+    </div>
+    
+    <p style="margin-top:10px;color:var(--muted);font-size:12px;">💡 **คลิกที่ "บ้านเลขที่" ในตารางด้านล่าง** เพื่อเปิดใบเสร็จสรุปยอดรายบ้านขนาดใหญ่ พร้อมปุ่มบันทึกรูปส่ง LINE ทันที</p>
+    
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>บ้านเลขที่</th>
+            <th class="num">มิเตอร์ก่อน</th>
+            <th class="num">มิเตอร์ปัจจุบัน</th>
+            <th class="num">ยูนิต</th>
+            <th class="num">ค่าน้ำ (฿)</th>
+            <th class="num">ส่วนกลาง (฿)</th>
+            <th class="num">ค่าขยะ อบต. (฿)</th>
+            <th class="num">อื่นๆ (ระบุชื่อและจำนวนเงิน)</th>
+            <th class="num" style="color:var(--primary)">รวมสุทธิ (฿)</th>
+            <th class="no-print" style="width:60px;text-align:center">ลบ</th>
+          </tr>
+        </thead>
+        <tbody id="waterTableBody"></tbody>
+      </table>
+    </div>
+
+    <div class="summary-box" style="margin-top:15px;">
+      <span id="waterTotalUnits">รวมยูนิตทั้งหมด: 0 ยูนิต</span>
+      <span id="waterTotalSumAmount">รวมยอดรับทั้งสิ้น: ฿0.00</span>
+    </div>
+  </div>
+</div>
+
+<!-- หน้าเต็มจอจัดการบ้านค้างชำระ (Full Page View) -->
+<div class="container" id="unpaidPageView" style="display:none;">
+  <header>
+    <div class="brand">
+      <h1 style="color:#ef4444">⚠️ ระบบจัดการบ้านค้างชำระค่าส่วนกลาง</h1>
+      <p>บันทึกและติดตามบ้านค้างชำระ พร้อมออกบิลแจ้งยอดค้างชำระส่ง LINE</p>
+    </div>
+    <div class="header-right">
+      <button class="primary" onclick="switchView('dashboard')" style="font-weight:bold;">⬅️ กลับหน้าหลักบัญชี</button>
+    </div>
+  </header>
+
+  <div class="panel">
+    <h2>
+      <span>เลือกช่วงเวลาเดือน / ปี พ.ศ. ของบ้านค้างชำระ</span>
+      <span id="unpaidPageMonthTitle" style="font-size:13px;color:var(--primary)">...</span>
+    </h2>
+    <div class="form-grid" style="grid-template-columns:1fr 1fr;">
+      <div>
+        <label>เลือกเดือน</label>
+        <select id="unpaidSelMonth" onchange="changeUnpaidPeriod()">
+          <option value="มกราคม">มกราคม</option><option value="กุมภาพันธ์">กุมภาพันธ์</option><option value="มีนาคม">มีนาคม</option>
+          <option value="เมษายน">เมษายน</option><option value="พฤษภาคม">พฤษภาคม</option><option value="มิถุนายน">มิถุนายน</option>
+          <option value="กรกฎาคม">กรกฎาคม</option><option value="สิงหาคม">สิงหาคม</option><option value="กันยายน">กันยายน</option>
+          <option value="ตุลาคม">ตุลาคม</option><option value="พฤศจิกายน">พฤศจิกายน</option><option value="ธันวาคม" selected>ธันวาคม</option>
+        </select>
+      </div>
+      <div>
+        <label>เลือกปี พ.ศ.</label>
+        <select id="unpaidSelYear" onchange="changeUnpaidPeriod()">
+          <option value="2569" selected>2569</option><option value="2570">2570</option><option value="2571">2571</option><option value="2572">2572</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>
+      <span>ตารางบันทึกบ้านค้างชำระ</span>
+      <div class="no-print" style="display:flex;gap:8px;align-items:center;">
+        <input type="text" id="houseSearchQuery" placeholder="🔍 ค้นหาบ้านเลขที่..." oninput="renderUnpaidTable()" style="padding:6px 10px;font-size:12px;width:180px;">
+      </div>
+    </h2>
+    
+    <div class="unpaid-input-grid no-print" style="background:var(--bg);border:1px solid var(--line);padding:12px;border-radius:8px;">
+      <div>
+        <label>บ้านเลขที่</label>
+        <input type="text" id="upHouseNo" placeholder="เช่น 12">
+      </div>
+      <div>
+        <label>ค้างเดือน / ปี</label>
+        <select id="upMonth">
+          <option value="มกราคม">มกราคม</option><option value="กุมภาพันธ์">กุมภาพันธ์</option><option value="มีนาคม">มีนาคม</option>
+          <option value="เมษายน">เมษายน</option><option value="พฤษภาคม">พฤษภาคม</option><option value="มิถุนายน">มิถุนายน</option>
+          <option value="กรกฎาคม">กรกฎาคม</option><option value="สิงหาคม">สิงหาคม</option><option value="กันยายน">กันยายน</option>
+          <option value="ตุลาคม">ตุลาคม</option><option value="พฤศจิกายน">พฤศจิกายน</option><option value="ธันวาคม" selected>ธันวาคม</option>
+        </select>
+      </div>
+      <div>
+        <label>ปี พ.ศ.</label>
+        <select id="upYear">
+          <option value="2569" selected>2569</option><option value="2570">2570</option><option value="2571">2571</option>
+        </select>
+      </div>
+      <div>
+        <label>จำนวน(ด.)</label>
+        <input type="number" id="upCount" value="1" min="1">
+      </div>
+      <div>
+        <label>จ่ายแล้ว (฿)</label>
+        <input type="number" id="upPaid" value="0" step="0.01">
+      </div>
+      <div>
+        <label>คงเหลือ (฿)</label>
+        <input type="number" id="upRemaining" value="500" step="0.01">
+      </div>
+      <div style="display:flex;align-items:flex-end;height:100%;">
+        <button type="button" class="primary" onclick="addUnpaidHouse()" style="width:100%;padding:9px 15px;font-weight:bold;">＋ เพิ่ม</button>
+      </div>
+    </div>
+    
+    <p style="margin-top:10px;color:var(--muted);font-size:12px;">💡 **คลิกที่ "บ้านเลขที่" ในตารางด้านล่าง** เพื่อเปิดใบแจ้งยอดค้างชำระรายบ้าน พร้อมปุ่มบันทึกรูปส่ง LINE ทันที</p>
+    
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>บ้านเลขที่</th>
+            <th style="width:130px">ค้างเดือน</th>
+            <th style="width:90px">ปี พ.ศ.</th>
+            <th class="num" style="width:100px">จ่ายแล้ว (฿)</th>
+            <th class="num" style="width:100px">คงเหลือ (฿)</th>
+            <th class="num" style="width:200px">อื่นๆ (ระบุชื่อและจำนวนเงิน)</th>
+            <th class="num" style="color:var(--danger)">รวมสุทธิ (฿)</th>
+            <th class="no-print" style="width:60px;text-align:center">ลบ</th>
+          </tr>
+        </thead>
+        <tbody id="unpaidTableBody"></tbody>
+      </table>
+    </div>
+
+    <div class="summary-box red" style="margin-top:15px;">
+      <span id="unpaidTotalSumCount">รวมบ้านค้างทั้งหมด: 0 หลัง</span>
+      <span id="unpaidTotalSumAmount">รวมยอดค้างคงเหลือสุทธิ: ฿0.00</span>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Popup แสดงรูปภาพขนาดใหญ่ (Repository Preview) -->
+<div class="image-modal-overlay" id="imageModal" onclick="closeImageModal()">
+  <div class="image-modal-content" onclick="event.stopPropagation()">
+    <button class="image-modal-close" onclick="closeImageModal()">✕ ปิดรูปภาพ</button>
+    <img id="modalFullImage" src="" alt="Full Image" onerror="this.onerror=null;this.src='https://via.placeholder.com/600x400?text=Invalid+Image+URL';">
+  </div>
+</div>
+
 <!-- Modal Popup ทั่วไป -->
 <div class="modal-overlay" id="detailModal">
   <div class="modal-box">
@@ -245,128 +493,152 @@ td.num,th.num{text-align:right}
   </div>
 </div>
 
-<!-- Modal Popup จัดการบ้านค้างชำระ -->
-<div class="modal-overlay" id="unpaidModal">
-  <div class="modal-box">
-    <div class="modal-header">
-      <h3 id="unpaidModalTitle">จัดการบ้านค้างชำระค่าส่วนกลาง</h3>
-      <button class="danger" style="padding:4px 8px;font-size:11px" onclick="closeUnpaidModal()">ปิด</button>
-    </div>
-    <div class="modal-body">
-      <p style="margin-top:0;color:var(--muted);font-size:12px;">บันทึกบ้านที่ค้างชำระ พร้อมระบุเดือนเริ่มต้น ปี และ <b>"จำนวนเดือนที่ค้างติดต่อกัน"</b> ระบบจะเพิ่มให้อัตโนมัติทันที</p>
-      
-      <div style="display:grid;grid-template-columns:1fr 100px 80px 80px 80px 80px 70px;gap:6px;margin-bottom:12px;" class="no-print">
-        <input type="text" id="upHouseNo" placeholder="บ้านเลขที่">
-        <select id="upMonth">
-          <option value="มกราคม">มกราคม</option><option value="กุมภาพันธ์">กุมภาพันธ์</option><option value="มีนาคม">มีนาคม</option>
-          <option value="เมษายน">เมษายน</option><option value="พฤษภาคม">พฤษภาคม</option><option value="มิถุนายน">มิถุนายน</option>
-          <option value="กรกฎาคม">กรกฎาคม</option><option value="สิงหาคม">สิงหาคม</option><option value="กันยายน">กันยายน</option>
-          <option value="ตุลาคม">ตุลาคม</option><option value="พฤศจิกายน">พฤศจิกายน</option><option value="ธันวาคม" selected>ธันวาคม</option>
-        </select>
-        <select id="upYear">
-          <option value="2569" selected>2569</option><option value="2570">2570</option><option value="2571">2571</option>
-          <option value="2572">2572</option><option value="2573">2573</option><option value="2574">2574</option>
-        </select>
-        <input type="number" id="upCount" placeholder="ค้าง(ด.)" value="1" min="1" title="จำนวนเดือนที่ค้างติดต่อกัน">
-        <input type="number" id="upPaid" placeholder="จ่ายแล้ว" value="0" step="0.01">
-        <input type="number" id="upRemaining" placeholder="คงเหลือ" value="500" step="0.01">
-        <button type="button" class="primary" onclick="addUnpaidHouse()">＋ เพิ่ม</button>
-      </div>
-
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>บ้านเลขที่</th>
-              <th style="width:120px">ค้างเดือน</th>
-              <th style="width:90px">ปี พ.ศ.</th>
-              <th class="num" style="width:100px">จ่ายแล้ว (฿)</th>
-              <th class="num" style="width:100px">คงเหลือ (฿)</th>
-              <th class="no-print" style="width:60px;text-align:center">ลบ</th>
-            </tr>
-          </thead>
-          <tbody id="unpaidTableBody"></tbody>
-        </table>
-      </div>
-      <div style="margin-top:12px;font-weight:bold;text-align:right;font-size:15px;color:var(--danger)" id="unpaidTotalSum">
-        รวมยอดค้างคงเหลือสุทธิ: ฿0.00
-      </div>
-    </div>
-    <div class="modal-footer">
-      <button class="primary" onclick="closeUnpaidModal()">บันทึกและปิด</button>
-    </div>
-  </div>
-</div>
-
-<!-- Modal Popup จัดการทะเบียนเบิกจ่ายเงินสำรอง -->
+<!-- Modal Popup ทะเบียนเบิกจ่ายเงินสำรอง (พร้อมเลือกเดือน/ปี และส่งออกรูปภาพสำหรับ LINE) -->
 <div class="modal-overlay" id="reserveModal">
-  <div class="modal-box">
+  <div class="modal-box" style="max-width:700px">
     <div class="modal-header">
-      <h3 id="reserveModalTitle">ทะเบียนเบิกจ่ายเงินสำรอง</h3>
+      <h3 id="reserveModalTitle" style="color:var(--warning)">💰 ทะเบียนเบิกจ่ายเงินสำรอง</h3>
       <button class="danger" style="padding:4px 8px;font-size:11px" onclick="closeReserveModal()">ปิด</button>
     </div>
-    <div class="modal-body">
-      <p style="margin-top:0;color:var(--muted);font-size:12px;">ยอดเบิกจะลิงก์มาจากช่อง "เบิกเงินสำรอง" ในหน้าหลักอัตโนมัติ คุณสามารถบันทึกรายจ่ายจริงด้านล่างนี้ ระบบจะทบยอดคงเหลือส่งต่อไปเดือน/ปีถัดไปอัตโนมัติ</p>
+    <div class="modal-body" style="background:var(--bg);">
       
-      <div style="display:grid;grid-template-columns:2fr 100px 80px 100px 80px 70px;gap:6px;margin-bottom:12px;" class="no-print">
-        <input type="text" id="resDesc" placeholder="วัตถุประสงค์ / รายการจ่ายจริง">
-        <select id="resSMonth">
-          <option value="มกราคม">มกราคม</option><option value="กุมภาพันธ์">กุมภาพันธ์</option><option value="มีนาคม">มีนาคม</option>
-          <option value="เมษายน">เมษายน</option><option value="พฤษภาคม">พฤษภาคม</option><option value="มิถุนายน">มิถุนายน</option>
-          <option value="กรกฎาคม">กรกฎาคม</option><option value="สิงหาคม">สิงหาคม</option><option value="กันยายน">กันยายน</option>
-          <option value="ตุลาคม">ตุลาคม</option><option value="พฤศจิกายน">พฤศจิกายน</option><option value="ธันวาคม" selected>ธันวาคม</option>
-        </select>
-        <select id="resSYear">
-          <option value="2569" selected>2569</option><option value="2570">2570</option><option value="2571">2571</option><option value="2572">2572</option>
-        </select>
-        <input type="number" id="resSAmount" placeholder="ยอดจ่าย(฿)" step="0.01">
-        <button type="button" class="warning" style="color:white;font-weight:bold;" onclick="addReserveSpend()">＋ เพิ่มจ่าย</button>
+      <!-- ส่วนเลือกเดือน / ปี พ.ศ. สำหรับดูย้อนหลัง -->
+      <div class="panel" style="margin-bottom:12px;padding:12px;">
+        <label style="margin-bottom:6px;color:var(--primary);">📅 เลือกเดือนและปี พ.ศ. เพื่อดูข้อมูลย้อนหลัง</label>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <select id="modalReserveMonth" onchange="renderModalReserveData()">
+            <option value="มกราคม">มกราคม</option><option value="กุมภาพันธ์">กุมภาพันธ์</option><option value="มีนาคม">มีนาคม</option>
+            <option value="เมษายน">เมษายน</option><option value="พฤษภาคม">พฤษภาคม</option><option value="มิถุนายน">มิถุนายน</option>
+            <option value="กรกฎาคม">กรกฎาคม</option><option value="สิงหาคม">สิงหาคม</option><option value="กันยายน">กันยายน</option>
+            <option value="ตุลาคม">ตุลาคม</option><option value="พฤศจิกายน">พฤศจิกายน</option><option value="ธันวาคม" selected>ธันวาคม</option>
+          </select>
+          <select id="modalReserveYear" onchange="renderModalReserveData()">
+            <option value="2569" selected>2569</option><option value="2570">2570</option><option value="2571">2571</option><option value="2572">2572</option>
+          </select>
+        </div>
       </div>
 
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>วัตถุประสงค์ / รายการจ่ายจริง</th>
-              <th style="width:120px">เดือนที่จ่าย</th>
-              <th style="width:90px">ปีจ่าย</th>
-              <th class="num" style="width:120px">ยอดจ่าย (฿)</th>
-              <th class="no-print" style="width:60px;text-align:center">ลบ</th>
-            </tr>
-          </thead>
-          <tbody id="reserveSpendTableBody"></tbody>
-        </table>
+      <!-- ส่วนที่ใช้สำหรับจับภาพหน้าจอ (Capture Area สำหรับส่ง LINE) -->
+      <div id="reserveCaptureArea" style="background:var(--panel);padding:20px;border-radius:10px;border:2px solid var(--warning);margin-bottom:15px;">
+        <div style="text-align:center;border-bottom:2px solid var(--warning);padding-bottom:10px;margin-bottom:12px;">
+          <h2 style="margin:0;color:var(--warning);font-size:18px;">หมู่บ้านเดอะมาสเตอร์เฮ้าส์</h2>
+          <p style="margin:4px 0 0;font-size:13px;font-weight:bold;color:var(--ink);" id="reserveReportTitleDate">รายงานสรุปเงินสำรองประจำเดือน...</p>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;padding:8px 12px;background:rgba(16,185,129,0.1);border-radius:6px;margin-bottom:8px;font-weight:bold;color:var(--success);font-size:13px;">
+          <span>ยอดยกมา (จากเดือนก่อน):</span>
+          <span id="modalResPrev">฿0.00</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;padding:8px 12px;background:rgba(2,132,199,0.1);border-radius:6px;margin-bottom:12px;font-weight:bold;color:var(--primary);font-size:13px;">
+          <span>ยอดเบิกเพิ่มเติม (จากบัญชีหลัก):</span>
+          <span id="modalResWithdraw">฿0.00</span>
+        </div>
+
+        <p style="margin:0 0 6px;font-size:13px;font-weight:bold;color:var(--warning);">📌 รายการเบิกจ่ายจริง:</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>วัตถุประสงค์ / รายการจ่ายจริง</th>
+                <th class="num" style="width:140px">ยอดจ่าย (฿)</th>
+              </tr>
+            </thead>
+            <tbody id="modalReserveSpendTableBody"></tbody>
+          </table>
+        </div>
+
+        <div style="background:rgba(245,158,11,0.1);border:2px solid var(--warning);border-radius:8px;padding:12px;margin-top:15px;display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-weight:bold;color:var(--warning);font-size:14px;">ยอดเงินสำรองคงเหลือสุทธิ:</span>
+          <span id="modalResEnding" style="font-weight:bold;color:var(--warning);font-size:18px;">฿0.00</span>
+        </div>
       </div>
-      <div class="summary-box warning" style="margin-top:12px;">
-        <span id="reserveSummaryText">ยอดยกมา: ฿0.00 | ยอดเบิกหน้าหลัก: ฿0.00 | ยอดจ่ายรวม: ฿0.00</span>
-        <span id="reserveEndingBalance">ยอดเงินสำรองคงเหลือ: ฿0.00</span>
+
+      <!-- ส่วนกรอกข้อมูลเพิ่มรายจ่ายจริง (สำหรับแอดมิน) -->
+      <div class="panel no-print" style="margin-bottom:0;">
+        <h2 style="font-size:13px;color:var(--primary);margin-bottom:8px;">➕ บันทึกรายจ่ายจริงจากเงินสำรอง</h2>
+        <div style="display:grid;grid-template-columns:2fr 100px auto;gap:8px;align-items:center;">
+          <input type="text" id="modalResDesc" placeholder="วัตถุประสงค์ / รายการจ่ายจริง (เช่น ซื้อหลอดไฟ)">
+          <input type="number" id="modalResAmount" placeholder="ยอดจ่าย(฿)" step="0.01">
+          <button type="button" class="warning" style="color:white;font-weight:bold;" onclick="addModalReserveSpend()">＋ เพิ่มจ่าย</button>
+        </div>
       </div>
+
     </div>
-    <div class="modal-footer">
-      <button class="primary" onclick="closeReserveModal()">บันทึกและปิด</button>
+    <div class="modal-footer" style="display:flex;justify-content:space-between;align-items:center;">
+      <button class="success" onclick="exportReserveModalImage()" style="font-weight:bold;">📸 บันทึกรูปรายงานเงินสำรองส่ง LINE</button>
+      <button class="primary" onclick="closeReserveModal()">ปิดหน้าต่าง</button>
     </div>
   </div>
 </div>
 
-<!-- Modal Popup ดูรายละเอียดเฉพาะบ้านหลังนั้น -->
-<div class="modal-overlay" id="houseDetailModal">
-  <div class="modal-box" style="max-width:500px">
+<!-- Modal Popup ใบเสร็จรายบ้าน (ค่าน้ำ/ส่วนกลาง) -->
+<div class="modal-overlay" id="houseBillModal">
+  <div class="modal-box" style="max-width:450px">
     <div class="modal-header">
-      <h3 id="houseDetailTitle">รายละเอียดบ้านเลขที่</h3>
-      <button class="danger" style="padding:4px 8px;font-size:11px" onclick="closeHouseDetailModal()">ปิด</button>
+      <h3 id="billHeaderTitle">ใบแจ้งยอดชำระค่าใช้จ่าย</h3>
+      <button class="danger" style="padding:4px 8px;font-size:11px" onclick="closeHouseBillModal()">ปิด</button>
     </div>
-    <div class="modal-body" id="houseDetailContent">
-      กำลังโหลด...
+    <div class="modal-body" id="houseBillCaptureArea" style="background:var(--panel);padding:20px;border-radius:10px;">
+      <div style="text-align:center;border-bottom:2px solid var(--primary);padding-bottom:10px;margin-bottom:15px;">
+        <h2 style="margin:0;color:var(--primary);font-size:18px;">หมู่บ้านเดอะมาสเตอร์เฮ้าส์</h2>
+        <p style="margin:4px 0 2px;font-size:13px;font-weight:bold;color:var(--ink);">ธ.ออมสิน สาขาพัฒนานิคม เลขบัญชี: <span style="color:var(--primary)">020423092665</span></p>
+        <p style="margin:2px 0 0;font-size:12px;color:var(--muted)" id="billMonthYear">ประจำเดือน...</p>
+      </div>
+      
+      <!-- บ้านเลขที่เด่นชัดที่สุด -->
+      <div style="background:rgba(2,132,199,0.1);border:2px solid var(--primary);border-radius:12px;padding:12px;text-align:center;margin-bottom:15px;">
+        <span style="font-size:12px;color:var(--muted);display:block">สำหรับบ้านเลขที่</span>
+        <span id="billHouseNoText" style="font-size:28px;font-weight:bold;color:var(--primary);">--</span>
+      </div>
+
+      <div style="font-size:13px;line-height:1.8;">
+        <div style="display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding:4px 0;" id="billMeterRow1">
+          <span>เลขมิเตอร์น้ำเดือนก่อน:</span>
+          <span id="billPrevMeter">0</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding:4px 0;" id="billMeterRow2">
+          <span>เลขมิเตอร์น้ำปัจจุบัน:</span>
+          <span id="billCurrMeter">0</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding:4px 0;font-weight:bold;" id="billMeterRow3">
+          <span>ปริมาณน้ำที่ใช้:</span>
+          <span id="billUnits">0 ยูนิต</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding:4px 0;" id="billWaterRow">
+          <span>ค่าน้ำประปา (<span id="billRateText">18</span> บ./ยูนิต):</span>
+          <span id="billWaterAmount">฿0.00</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding:4px 0;" id="billCentralRow">
+          <span>ค่าส่วนกลางประจำเดือน:</span>
+          <span id="billCentralAmount">฿500.00</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding:4px 0;" id="billTrashRow">
+          <span>ค่าขยะ อบต.:</span>
+          <span id="billTrashAmount">฿0.00</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding:4px 0;" id="billOtherRow">
+          <span id="billOtherDescLabel">อื่นๆ:</span>
+          <span id="billOtherAmount">฿0.00</span>
+        </div>
+      </div>
+
+      <div style="background:rgba(16,185,129,0.1);border:2px solid var(--success);border-radius:10px;padding:12px;margin-top:15px;display:flex;justify-content:space-between;align-items:center;">
+        <span style="font-weight:bold;color:var(--success);font-size:14px;">ยอดรวมสุทธิที่ต้องชำระ:</span>
+        <span id="billGrandTotal" style="font-weight:bold;color:var(--success);font-size:18px;">฿0.00</span>
+      </div>
+      
+      <p style="text-align:center;font-size:13px;font-weight:bold;color:var(--danger);margin-top:15px;">กรุณาชำระก่อนวันที่ 20 ของเดือน เพื่อตัดยอดประจำเดือน 🙏</p>
     </div>
-    <div class="modal-footer">
-      <button class="primary" onclick="closeHouseDetailModal()">ตกลง</button>
+    <div class="modal-footer" style="display:flex;justify-content:space-between;align-items:center;">
+      <button class="success" onclick="exportHouseBillImage()" style="font-weight:bold;">📸 บันทึกรูปบิลส่ง LINE</button>
+      <button class="primary" onclick="closeHouseBillModal()">ปิดหน้าต่าง</button>
     </div>
   </div>
 </div>
 
 <script>
 const SUPABASE_URL = 'https://kvirkgpilwmmxpklimhv.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_JyqfeNC05khJoQY5239h9g_8V8IyjSr';
+const SUPABASE_KEY = '**_***********_**********************_********';
 const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 const monthNames = ["", "มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"];
@@ -405,14 +677,16 @@ let db = {
     endingReserveBalance: 0.00,
     incomes: [
       {desc: "ค่าส่วนกลาง หลักละ 500 บาท", amount: 30000.00, isDefault: true, unpaidHouses: [
-        {houseNo: "12", month: "พฤศจิกายน", year: "2569", paid: 0, remaining: 500},
-        {houseNo: "17", month: "พฤศจิกายน", year: "2569", paid: 0, remaining: 500}
+        {houseNo: "12", month: "พฤศจิกายน", year: "2569", paid: 0, remaining: 500, otherDesc: "", otherFee: 0},
+        {houseNo: "17", month: "พฤศจิกายน", year: "2569", paid: 0, remaining: 500, otherDesc: "", otherFee: 0}
       ]}
     ],
     expenses: [
       {desc: "เบิกเงินสำรอง", amount: 0, isDefault: true}
     ],
-    reserveSpends: []
+    reserveSpends: [],
+    waterRate: 18,
+    waterHouses: []
   }
 };
 
@@ -438,11 +712,18 @@ async function initLoadDB(){
 async function saveDBToSupabase(monthKey){
   if (!db[monthKey]) return;
   try {
+    let payloadData = JSON.parse(JSON.stringify(db[monthKey]));
+    if(payloadData.incomes){
+      let central = payloadData.incomes.find(i => i.desc.includes("ค่าส่วนกลาง"));
+      if(central && central.unpaidHouses && central.unpaidHouses.length === 0){
+        central._explicitlyCleared = true;
+      }
+    }
     const { data: existing } = await supabaseClient.from('monthly_accounts').select('id').eq('month_key', monthKey).single();
     if (existing) {
-      await supabaseClient.from('monthly_accounts').update({ data: db[monthKey], updated_at: new Date() }).eq('month_key', monthKey);
+      await supabaseClient.from('monthly_accounts').update({ data: payloadData, updated_at: new Date() }).eq('month_key', monthKey);
     } else {
-      await supabaseClient.from('monthly_accounts').insert([{ month_key: monthKey, data: db[monthKey] }]);
+      await supabaseClient.from('monthly_accounts').insert([{ month_key: monthKey, data: payloadData }]);
     }
   } catch (err) { console.error(err); }
 }
@@ -455,6 +736,26 @@ function getCurrentKey(){
   let m = parseInt(document.getElementById("selMonth").value);
   let y = parseInt(document.getElementById("selYear").value);
   let nextM = m + 1;
+  let nextY = y;
+  if(nextM > 12){ nextM = 1; nextY += 1; }
+  return `${nextY}-${String(nextM).padStart(2, '0')}`;
+}
+
+function getWaterCurrentKey(){
+  let m = parseInt(document.getElementById("waterSelMonth").value);
+  let y = parseInt(document.getElementById("waterSelYear").value);
+  let nextM = m + 1;
+  let nextY = y;
+  if(nextM > 12){ nextM = 1; nextY += 1; }
+  return `${nextY}-${String(nextM).padStart(2, '0')}`;
+}
+
+function getUnpaidCurrentKey(){
+  let mName = document.getElementById("unpaidSelMonth").value;
+  let y = parseInt(document.getElementById("unpaidSelYear").value);
+  let mIdx = monthNames.indexOf(mName);
+  if(mIdx < 1) mIdx = 12;
+  let nextM = mIdx + 1;
   let nextY = y;
   if(nextM > 12){ nextM = 1; nextY += 1; }
   return `${nextY}-${String(nextM).padStart(2, '0')}`;
@@ -509,10 +810,28 @@ function findLatestAvailableUnpaid(curKey){
     let pastData = db[keys[i]];
     if(pastData && pastData.incomes){
       let central = pastData.incomes.find(inc => inc.desc.includes("ค่าส่วนกลาง"));
-      if(central && central.unpaidHouses && central.unpaidHouses.length > 0){
-        return JSON.parse(JSON.stringify(central.unpaidHouses.filter(u => parseFloat(u.remaining) > 0)));
+      if(central){
+        if(central._explicitlyCleared) return [];
+        if(central.unpaidHouses && central.unpaidHouses.length > 0){
+          return JSON.parse(JSON.stringify(central.unpaidHouses.filter(u => parseFloat(u.remaining) > 0)));
+        }
       }
     }
+  }
+  return [];
+}
+
+function findLatestAvailableWater(curKey){
+  let pKey = getPrecedingMonthKey(curKey);
+  if(db[pKey] && db[pKey].waterHouses && db[pKey].waterHouses.length > 0){
+    return db[pKey].waterHouses.map(w => ({
+      houseNo: w.houseNo,
+      prevMeter: w.currMeter,
+      currMeter: w.currMeter,
+      trashFee: w.trashFee || 0,
+      otherDesc: w.otherDesc || "",
+      otherFee: w.otherFee || 0
+    }));
   }
   return [];
 }
@@ -540,20 +859,25 @@ function changeMonth(){
   document.getElementById("lblEndMonth").textContent = currentMonthStr;
 
   if(!db[curKey]){
+    let carriedWater = findLatestAvailableWater(curKey);
     let carriedUnpaid = findLatestAvailableUnpaid(curKey);
     db[curKey] = { 
       images: [], 
       incomes: JSON.parse(JSON.stringify(defaultDefaultIncomes)), 
       expenses: JSON.parse(JSON.stringify(defaultDefaultExpenses)), 
       reserveSpends: [],
+      waterRate: 18,
+      waterHouses: carriedWater,
       note: "" 
     };
     db[curKey].incomes.find(i => i.desc.includes("ค่าส่วนกลาง")).unpaidHouses = carriedUnpaid;
   } else {
     let curCentral = db[curKey].incomes.find(i => i.desc.includes("ค่าส่วนกลาง"));
-    if(curCentral && (!curCentral.unpaidHouses || curCentral.unpaidHouses.length === 0)){
+    if(curCentral && (!curCentral.unpaidHouses || curCentral.unpaidHouses.length === 0) && !curCentral._explicitlyCleared){
       curCentral.unpaidHouses = findLatestAvailableUnpaid(curKey);
     }
+    if(db[curKey].waterRate === undefined) db[curKey].waterRate = 18;
+    if(!db[curKey].waterHouses) db[curKey].waterHouses = findLatestAvailableWater(curKey);
 
     if(!db[curKey].incomes) db[curKey].incomes = [];
     defaultDefaultIncomes.forEach(def => {
@@ -582,8 +906,425 @@ function changeMonth(){
   document.getElementById("masterNote").value = db[curKey].note || "";
   renderImages();
   renderTables();
-  renderReserveTable();
+  calculateWaterTotalToIncome();
   calculateTotals();
+  renderResidentReportFull();
+}
+
+function switchView(viewName){
+  if(viewName === 'water'){
+    document.getElementById("mainDashboardView").style.display = "none";
+    document.getElementById("waterPageView").style.display = "block";
+    document.getElementById("unpaidPageView").style.display = "none";
+    document.getElementById("residentReportPageView").style.display = "none";
+    document.getElementById("waterSelMonth").value = document.getElementById("selMonth").value;
+    document.getElementById("waterSelYear").value = document.getElementById("selYear").value;
+    changeWaterPeriod();
+  } else if(viewName === 'unpaid'){
+    document.getElementById("mainDashboardView").style.display = "none";
+    document.getElementById("waterPageView").style.display = "none";
+    document.getElementById("unpaidPageView").style.display = "block";
+    document.getElementById("residentReportPageView").style.display = "none";
+    document.getElementById("unpaidSelMonth").value = document.getElementById("selMonth").options[document.getElementById("selMonth").selectedIndex].text;
+    document.getElementById("unpaidSelYear").value = document.getElementById("selYear").value;
+    changeUnpaidPeriod();
+  } else if(viewName === 'residentReport'){
+    document.getElementById("mainDashboardView").style.display = "none";
+    document.getElementById("waterPageView").style.display = "none";
+    document.getElementById("unpaidPageView").style.display = "none";
+    document.getElementById("residentReportPageView").style.display = "block";
+    renderResidentReportFull();
+  } else {
+    document.getElementById("waterPageView").style.display = "none";
+    document.getElementById("unpaidPageView").style.display = "none";
+    document.getElementById("residentReportPageView").style.display = "none";
+    document.getElementById("mainDashboardView").style.display = "block";
+    changeMonth();
+  }
+}
+
+function changeWaterPeriod(){
+  let m = parseInt(document.getElementById("waterSelMonth").value);
+  let y = parseInt(document.getElementById("waterSelYear").value);
+  let curKey = `${y}-${String(m + 1 > 12 ? 1 : m + 1).padStart(2, '0')}`;
+  let [cY, cM] = curKey.split("-").map(Number);
+  let wMonthStr = `${monthNames[cM]} ${cY}`;
+
+  document.getElementById("waterPageMonthTitle").textContent = wMonthStr;
+
+  if(!db[curKey]){
+    let carriedWater = findLatestAvailableWater(curKey);
+    db[curKey] = {
+      images: [],
+      incomes: JSON.parse(JSON.stringify(defaultDefaultIncomes)),
+      expenses: JSON.parse(JSON.stringify(defaultDefaultExpenses)),
+      reserveSpends: [],
+      waterRate: 18,
+      waterHouses: carriedWater,
+      note: ""
+    };
+  } else {
+    if(db[curKey].waterRate === undefined) db[curKey].waterRate = 18;
+    if(!db[curKey].waterHouses) db[curKey].waterHouses = findLatestAvailableWater(curKey);
+  }
+
+  document.getElementById("waterRateInput").value = db[curKey].waterRate;
+  renderWaterTable();
+}
+
+function changeUnpaidPeriod(){
+  let mName = document.getElementById("unpaidSelMonth").value;
+  let y = document.getElementById("unpaidSelYear").value;
+  document.getElementById("unpaidPageMonthTitle").textContent = `ประจำเดือน ${mName} ${y}`;
+  renderUnpaidTable();
+}
+
+function updateWaterRate(val){
+  let curKey = getWaterCurrentKey();
+  db[curKey].waterRate = parseFloat(val) || 0;
+  saveDB();
+  renderWaterTable();
+}
+
+function addWaterHouse(){
+  let houseNo = document.getElementById("waterHouseNo").value.trim();
+  let prevMeter = parseFloat(document.getElementById("waterPrev").value) || 0;
+  let currMeter = parseFloat(document.getElementById("waterCurr").value) || 0;
+  if(!houseNo){ alert("กรุณากรอกเลขที่บ้าน"); return; }
+
+  let curKey = getWaterCurrentKey();
+  if(!db[curKey]){
+    let carriedWater = findLatestAvailableWater(curKey);
+    db[curKey] = {
+      images: [],
+      incomes: JSON.parse(JSON.stringify(defaultDefaultIncomes)),
+      expenses: JSON.parse(JSON.stringify(defaultDefaultExpenses)),
+      reserveSpends: [],
+      waterRate: 18,
+      waterHouses: carriedWater,
+      note: ""
+    };
+  }
+  if(!db[curKey].waterHouses) db[curKey].waterHouses = [];
+  db[curKey].waterHouses.push({ houseNo, prevMeter, currMeter, trashFee: 0, otherDesc: "", otherFee: 0 });
+
+  document.getElementById("waterHouseNo").value = "";
+  document.getElementById("waterPrev").value = "";
+  document.getElementById("waterCurr").value = "";
+  saveDB();
+  renderWaterTable();
+  calculateWaterTotalToIncome();
+}
+
+function updateWaterHouse(idx, field, val){
+  let curKey = getWaterCurrentKey();
+  let d = db[curKey];
+  if(d.waterHouses && d.waterHouses[idx]){
+    d.waterHouses[idx][field] = (field === 'houseNo' || field === 'otherDesc') ? val : (parseFloat(val) || 0);
+    saveDB();
+    
+    let item = d.waterHouses[idx];
+    let rate = parseFloat(d.waterRate) || 18;
+    let prev = parseFloat(item.prevMeter) || 0;
+    let curr = parseFloat(item.currMeter) || 0;
+    let units = Math.max(0, curr - prev);
+    let waterAmt = units * rate;
+    let trashAmt = parseFloat(item.trashFee) || 0;
+    let otherAmt = parseFloat(item.otherFee) || 0;
+    let grandTotal = waterAmt + 500 + trashAmt + otherAmt;
+
+    let tbody = document.getElementById("waterTableBody");
+    if(tbody && tbody.rows[idx]){
+      let row = tbody.rows[idx];
+      row.cells[3].textContent = units;
+      row.cells[4].textContent = waterAmt.toLocaleString('th-TH',{minimumFractionDigits:2});
+      row.cells[8].textContent = grandTotal.toLocaleString('th-TH',{minimumFractionDigits:2});
+    }
+
+    let totalUnits = d.waterHouses.reduce((sum, h) => sum + Math.max(0, (parseFloat(h.currMeter)||0) - (parseFloat(h.prevMeter)||0)), 0);
+    let totalSumAmount = d.waterHouses.reduce((sum, h) => {
+      let u = Math.max(0, (parseFloat(h.currMeter)||0) - (parseFloat(h.prevMeter)||0));
+      return sum + (u * rate) + 500 + (parseFloat(h.trashFee)||0) + (parseFloat(h.otherFee)||0);
+    }, 0);
+
+    document.getElementById("waterTotalUnits").textContent = `รวมยูนิตทั้งหมด: ${totalUnits} ยูนิต`;
+    document.getElementById("waterTotalSumAmount").textContent = `รวมยอดรับทั้งสิ้น: ฿${totalSumAmount.toLocaleString('th-TH',{minimumFractionDigits:2})}`;
+
+    calculateWaterTotalToIncome();
+  }
+}
+
+function removeWaterHouse(idx){
+  let curKey = getWaterCurrentKey();
+  let d = db[curKey];
+  if(d.waterHouses){
+    d.waterHouses.splice(idx, 1);
+    saveDB();
+    renderWaterTable();
+    calculateWaterTotalToIncome();
+  }
+}
+
+function renderWaterTable(){
+  let curKey = getWaterCurrentKey();
+  let d = db[curKey];
+  if(!d.waterHouses) d.waterHouses = [];
+  let rate = parseFloat(d.waterRate) || 18;
+
+  let html = "";
+  let totalUnits = 0;
+  let totalSumAmount = 0;
+
+  d.waterHouses.forEach((item, idx) => {
+    let prev = parseFloat(item.prevMeter) || 0;
+    let curr = parseFloat(item.currMeter) || 0;
+    let units = Math.max(0, curr - prev);
+    let waterAmt = units * rate;
+    let centralAmt = 500;
+    let trashAmt = parseFloat(item.trashFee) || 0;
+    let otherAmt = parseFloat(item.otherFee) || 0;
+    let grandTotal = waterAmt + centralAmt + trashAmt + otherAmt;
+
+    totalUnits += units;
+    totalSumAmount += grandTotal;
+
+    html += `<tr>
+      <td><a href="javascript:void(0)" onclick="openHouseBill('${item.houseNo}')" style="color:var(--primary);font-weight:bold;text-decoration:underline;" title="คลิกเพื่อดูใบเสร็จรายบ้าน">${item.houseNo}</a></td>
+      <td class="num"><input type="number" value="${item.prevMeter}" step="0.1" style="text-align:right" oninput="updateWaterHouse(${idx}, 'prevMeter', this.value)"></td>
+      <td class="num"><input type="number" value="${item.currMeter}" step="0.1" style="text-align:right" oninput="updateWaterHouse(${idx}, 'currMeter', this.value)"></td>
+      <td class="num" style="font-weight:bold;">${units}</td>
+      <td class="num">${waterAmt.toLocaleString('th-TH',{minimumFractionDigits:2})}</td>
+      <td class="num">500.00</td>
+      <td class="num"><input type="number" value="${item.trashFee || 0}" step="0.01" style="text-align:right" oninput="updateWaterHouse(${idx}, 'trashFee', this.value)"></td>
+      <td>
+        <input type="text" value="${item.otherDesc || ''}" placeholder="ชื่อรายการ" style="margin-bottom:3px;font-size:11px;" oninput="updateWaterHouse(${idx}, 'otherDesc', this.value)">
+        <input type="number" value="${item.otherFee || 0}" step="0.01" style="text-align:right" placeholder="0.00" oninput="updateWaterHouse(${idx}, 'otherFee', this.value)">
+      </td>
+      <td class="num" style="font-weight:bold;color:var(--primary);">${grandTotal.toLocaleString('th-TH',{minimumFractionDigits:2})}</td>
+      <td class="no-print" style="text-align:center"><button class="danger" style="padding:4px 8px;font-size:11px" onclick="removeWaterHouse(${idx})">ลบ</button></td>
+    </tr>`;
+  });
+
+  document.getElementById("waterTableBody").innerHTML = html || `<tr><td colspan="10" style="text-align:center;color:var(--muted)">ยังไม่มีข้อมูลมิเตอร์น้ำประปาในเดือนนี้</td></tr>`;
+  document.getElementById("waterTotalUnits").textContent = `รวมยูนิตทั้งหมด: ${totalUnits} ยูนิต`;
+  document.getElementById("waterTotalSumAmount").textContent = `รวมยอดรับทั้งสิ้น: ฿${totalSumAmount.toLocaleString('th-TH',{minimumFractionDigits:2})}`;
+}
+
+function calculateWaterTotalToIncome(){
+  let curKey = getCurrentKey();
+  let d = db[curKey];
+  if(!d.waterHouses) d.waterHouses = [];
+  let rate = parseFloat(d.waterRate) || 18;
+
+  let totalWaterCollection = d.waterHouses.reduce((sum, item) => {
+    let units = Math.max(0, (parseFloat(item.currMeter)||0) - (parseFloat(item.prevMeter)||0));
+    let waterAmt = units * rate;
+    let trashAmt = parseFloat(item.trashFee) || 0;
+    let otherAmt = parseFloat(item.otherFee) || 0;
+    return sum + waterAmt + trashAmt + otherAmt;
+  }, 0);
+
+  let waterIncItem = d.incomes.find(i => i.desc.includes("ค่าน้ำประปาหมู่บ้าน"));
+  if(waterIncItem){
+    waterIncItem.amount = totalWaterCollection;
+    saveDB();
+    renderTables();
+    calculateTotals();
+  }
+}
+
+function openHouseBill(houseNo){
+  let curKey = getWaterCurrentKey();
+  let d = db[curKey];
+  let item = d.waterHouses.find(w => w.houseNo === houseNo);
+  if(!item) return;
+
+  let rate = parseFloat(d.waterRate) || 18;
+  let prev = parseFloat(item.prevMeter) || 0;
+  let curr = parseFloat(item.currMeter) || 0;
+  let units = Math.max(0, curr - prev);
+  let waterAmt = units * rate;
+  let trashAmt = parseFloat(item.trashFee) || 0;
+  let otherAmt = parseFloat(item.otherFee) || 0;
+  let otherDesc = item.otherDesc ? item.otherDesc.trim() : "";
+  let grandTotal = waterAmt + 500 + trashAmt + otherAmt;
+
+  let [cY, cM] = curKey.split("-").map(Number);
+  let wMonthStr = `${monthNames[cM]} ${cY}`;
+
+  document.getElementById("billHeaderTitle").textContent = "ใบแจ้งยอดชำระค่าน้ำประปาและค่าใช้จ่าย";
+  document.getElementById("billMonthYear").textContent = `ประจำเดือน ${wMonthStr}`;
+  document.getElementById("billHouseNoText").textContent = `บ้านเลขที่ ${houseNo}`;
+  
+  document.getElementById("billMeterRow1").style.display = "flex";
+  document.getElementById("billMeterRow2").style.display = "flex";
+  document.getElementById("billMeterRow3").style.display = "flex";
+  document.getElementById("billWaterRow").style.display = "flex";
+  document.getElementById("billCentralRow").style.display = "flex";
+
+  document.getElementById("billPrevMeter").textContent = prev;
+  document.getElementById("billCurrMeter").textContent = curr;
+  document.getElementById("billUnits").textContent = `${units} ยูนิต`;
+  document.getElementById("billRateText").textContent = rate;
+  document.getElementById("billWaterAmount").textContent = `฿${waterAmt.toLocaleString('th-TH',{minimumFractionDigits:2})}`;
+  document.getElementById("billCentralAmount").textContent = `฿500.00`;
+  
+  let trashRow = document.getElementById("billTrashRow");
+  if(trashAmt > 0){
+    trashRow.style.display = "flex";
+    document.getElementById("billTrashAmount").textContent = `฿${trashAmt.toLocaleString('th-TH',{minimumFractionDigits:2})}`;
+  } else {
+    trashRow.style.display = "none";
+  }
+
+  let otherRow = document.getElementById("billOtherRow");
+  if(otherAmt > 0 && otherDesc){
+    otherRow.style.display = "flex";
+    document.getElementById("billOtherDescLabel").textContent = otherDesc + ":";
+    document.getElementById("billOtherAmount").textContent = `฿${otherAmt.toLocaleString('th-TH',{minimumFractionDigits:2})}`;
+  } else {
+    otherRow.style.display = "none";
+  }
+
+  document.getElementById("billGrandTotal").textContent = `฿${grandTotal.toLocaleString('th-TH',{minimumFractionDigits:2})}`;
+  document.getElementById("houseBillModal").style.display = "flex";
+}
+
+function openUnpaidHouseBill(idx){
+  let curKey = getUnpaidCurrentKey();
+  let d = db[curKey];
+  let centralItem = d.incomes.find(i => i.desc.includes("ค่าส่วนกลาง"));
+  if(!centralItem || !centralItem.unpaidHouses || !centralItem.unpaidHouses[idx]) return;
+
+  let item = centralItem.unpaidHouses[idx];
+  let remaining = parseFloat(item.remaining) || 0;
+  let otherAmt = parseFloat(item.otherFee) || 0;
+  let otherDesc = item.otherDesc ? item.otherDesc.trim() : "";
+  let grandTotal = remaining + otherAmt;
+
+  document.getElementById("billHeaderTitle").textContent = "ใบแจ้งยอดค้างชำระค่าส่วนกลาง";
+  document.getElementById("billMonthYear").textContent = `ค้างชำระประจำเดือน ${item.month} ${item.year}`;
+  document.getElementById("billHouseNoText").textContent = `บ้านเลขที่ ${item.houseNo}`;
+
+  document.getElementById("billMeterRow1").style.display = "none";
+  document.getElementById("billMeterRow2").style.display = "none";
+  document.getElementById("billMeterRow3").style.display = "none";
+  document.getElementById("billWaterRow").style.display = "none";
+  
+  document.getElementById("billCentralRow").style.display = "flex";
+  document.getElementById("billCentralAmount").textContent = `฿${remaining.toLocaleString('th-TH',{minimumFractionDigits:2})}`;
+
+  let trashRow = document.getElementById("billTrashRow");
+  trashRow.style.display = "none";
+
+  let otherRow = document.getElementById("billOtherRow");
+  if(otherAmt > 0 && otherDesc){
+    otherRow.style.display = "flex";
+    document.getElementById("billOtherDescLabel").textContent = otherDesc + ":";
+    document.getElementById("billOtherAmount").textContent = `฿${otherAmt.toLocaleString('th-TH',{minimumFractionDigits:2})}`;
+  } else {
+    otherRow.style.display = "none";
+  }
+
+  document.getElementById("billGrandTotal").textContent = `฿${grandTotal.toLocaleString('th-TH',{minimumFractionDigits:2})}`;
+  document.getElementById("houseBillModal").style.display = "flex";
+}
+
+function closeHouseBillModal(){
+  document.getElementById("houseBillModal").style.display = "none";
+}
+
+function exportHouseBillImage(){
+  const captureElement = document.getElementById("houseBillCaptureArea");
+  html2canvas(captureElement, { scale: 2, useCORS: true }).then(canvas => {
+    let houseText = document.getElementById("billHouseNoText").textContent.replace(" ", "_");
+    let link = document.createElement("a");
+    link.download = `Bill_${houseText}.png`;
+    link.href = canvas.toDataURL("image/png");
+    link.click();
+  }).catch(err => {
+    alert("เกิดข้อผิดพลาดในการบันทึกรูปภาพใบเสร็จ");
+  });
+}
+
+function renderResidentReportFull(){
+  let curKey = getCurrentKey();
+  let d = db[curKey] || { incomes: [], expenses: [], note: "" };
+  let [cY, cM] = curKey.split("-").map(Number);
+  let mStr = `${monthNames[cM]} ${cY}`;
+  let pMonthName = monthNames[cM - 1 < 1 ? 12 : cM - 1];
+  let pYearNum = cM - 1 < 1 ? cY - 1 : cY;
+
+  let totalInc = (d.incomes || []).reduce((s, x) => s + (parseFloat(x.amount)||0), 0);
+  let totalExp = (d.expenses || []).reduce((s, x) => s + (parseFloat(x.amount)||0), 0);
+  let ending = (currentPrevBal + totalInc) - totalExp;
+
+  let incRows = (d.incomes || []).map(i => `
+    <tr>
+      <td style="padding:10px 12px;border-bottom:1px solid var(--line);">${i.desc}</td>
+      <td style="padding:10px 12px;border-bottom:1px solid var(--line);text-align:right;font-weight:bold;font-size:15px;width:200px;">${(parseFloat(i.amount)||0).toLocaleString('th-TH',{minimumFractionDigits:2})}</td>
+    </tr>`).join('');
+
+  let expRows = (d.expenses || []).map(e => `
+    <tr>
+      <td style="padding:10px 12px;border-bottom:1px solid var(--line);">${e.desc}</td>
+      <td style="padding:10px 12px;border-bottom:1px solid var(--line);text-align:right;font-weight:bold;font-size:15px;width:200px;">${(parseFloat(e.amount)||0).toLocaleString('th-TH',{minimumFractionDigits:2})}</td>
+    </tr>`).join('');
+
+  let html = `
+    <div style="text-align:center;border-bottom:3px solid var(--primary);padding-bottom:15px;margin-bottom:20px;">
+      <h2 style="margin:0;color:var(--primary);font-size:22px;">หมู่บ้านเดอะมาสเตอร์เฮ้าส์</h2>
+      <p style="margin:6px 0 0;font-size:15px;font-weight:bold;color:var(--ink);">รายงานสรุปยอดรายรับ - รายจ่าย ประจำเดือน ${mStr}</p>
+    </div>
+    
+    <div style="background:rgba(16,185,129,0.15);border:2px solid var(--success);padding:14px 18px;border-radius:10px;display:flex;justify-content:space-between;align-items:center;font-weight:bold;color:var(--success);font-size:16px;margin-bottom:20px;">
+      <span>ยอดคงเหลือสุทธิ เดือน${pMonthName} ${pYearNum} (ยอดยกมา)</span>
+      <span style="font-size:18px;">฿${currentPrevBal.toLocaleString('th-TH',{minimumFractionDigits:2})}</span>
+    </div>
+
+    <div style="background:var(--warning);color:#000;padding:10px 15px;font-weight:bold;font-size:15px;border-radius:6px;margin-bottom:5px;">
+      📌 รายรับ เดือน ${mStr}
+    </div>
+    <table style="width:100%;border-collapse:collapse;font-size:14px;margin-bottom:20px;background:var(--panel);">
+      ${incRows}
+      <tr style="background:rgba(2,132,199,0.1);font-weight:bold;border-top:2px solid var(--primary);">
+        <td style="padding:12px;color:var(--primary);font-size:16px;">ยอดรวมรายรับสุทธิ</td>
+        <td style="padding:12px;text-align:right;color:var(--primary);font-size:18px;">฿${totalInc.toLocaleString('th-TH',{minimumFractionDigits:2})}</td>
+      </tr>
+    </table>
+
+    <div style="background:var(--warning);color:#000;padding:10px 15px;font-weight:bold;font-size:15px;border-radius:6px;margin-bottom:5px;">
+      📌 รายจ่าย เดือน ${mStr}
+    </div>
+    <table style="width:100%;border-collapse:collapse;font-size:14px;margin-bottom:20px;background:var(--panel);">
+      ${expRows}
+      <tr style="background:rgba(239,68,68,0.1);font-weight:bold;border-top:2px solid var(--danger);">
+        <td style="padding:12px;color:var(--danger);font-size:16px;">ยอดรวมรายจ่ายสุทธิ</td>
+        <td style="padding:12px;text-align:right;color:var(--danger);font-size:18px;">฿${totalExp.toLocaleString('th-TH',{minimumFractionDigits:2})}</td>
+      </tr>
+    </table>
+
+    <div style="background:rgba(16,185,129,0.15);border:2px solid var(--success);padding:16px 18px;border-radius:10px;display:flex;justify-content:space-between;align-items:center;font-weight:bold;color:var(--success);font-size:18px;margin-top:20px;">
+      <span>ยอดคงเหลือสุทธิ เดือน ${mStr}</span>
+      <span style="font-size:22px;">฿${ending.toLocaleString('th-TH',{minimumFractionDigits:2})}</span>
+    </div>
+
+    ${d.note ? `<div style="margin-top:20px;padding:12px;background:var(--bg);border:1px dashed var(--line);border-radius:8px;font-size:13px;"><b>📢 ประกาศจากคณะกรรมการ:</b> ${d.note}</div>` : ''}
+  `;
+
+  document.getElementById("residentReportContentFull").innerHTML = html;
+}
+
+function exportResidentReportImage(){
+  const captureElement = document.getElementById("residentReportCaptureArea");
+  html2canvas(captureElement, { scale: 2, useCORS: true }).then(canvas => {
+    let link = document.createElement("a");
+    link.download = `Resident_Report_${currentMonthStr.replace(' ', '_')}.png`;
+    link.href = canvas.toDataURL("image/png");
+    link.click();
+  }).catch(err => {
+    alert("เกิดข้อผิดพลาดในการบันทึกรูปภาพรายงาน");
+  });
 }
 
 function openModal(type){
@@ -622,7 +1363,14 @@ function closeModal(){ document.getElementById("detailModal").style.display = "n
 
 function openReserveModal(){
   document.getElementById("reserveModalTitle").textContent = `ทะเบียนเบิกจ่ายเงินสำรอง (${currentMonthStr})`;
-  renderReserveTable();
+  
+  // Set default modal selectors to current selected month/year
+  let curKey = getCurrentKey();
+  let [cY, cM] = curKey.split("-").map(Number);
+  document.getElementById("modalReserveMonth").value = monthNames[cM];
+  document.getElementById("modalReserveYear").value = String(cY);
+
+  renderModalReserveData();
   document.getElementById("reserveModal").style.display = "flex";
 }
 
@@ -630,14 +1378,121 @@ function closeReserveModal(){
   document.getElementById("reserveModal").style.display = "none";
 }
 
-function openUnpaidModal(){
-  document.getElementById("unpaidModalTitle").textContent = `จัดการบ้านค้างชำระค่าส่วนกลาง (${currentMonthStr})`;
-  renderUnpaidTable();
-  document.getElementById("unpaidModal").style.display = "flex";
+function renderModalReserveData(){
+  let mName = document.getElementById("modalReserveMonth").value;
+  let yVal = document.getElementById("modalReserveYear").value;
+  let mIdx = monthNames.indexOf(mName);
+  let curKey = `${yVal}-${String(mIdx).padStart(2, '0')}`;
+
+  if(!db[curKey]){
+    let pKey = getPrecedingMonthKey(curKey);
+    let prevRes = db[pKey] ? (db[pKey].endingReserveBalance !== undefined ? db[pKey].endingReserveBalance : 0) : 0;
+    db[curKey] = {
+      images: [],
+      incomes: JSON.parse(JSON.stringify(defaultDefaultIncomes)),
+      expenses: JSON.parse(JSON.stringify(defaultDefaultExpenses)),
+      reserveSpends: [],
+      waterRate: 18,
+      waterHouses: [],
+      note: "",
+      endingReserveBalance: prevRes
+    };
+  }
+
+  let d = db[curKey];
+  if(!d.reserveSpends) d.reserveSpends = [];
+
+  document.getElementById("reserveReportTitleDate").textContent = `รายงานสรุปเงินสำรองประจำเดือน ${mName} ${yVal}`;
+
+  let pKey = getPrecedingMonthKey(curKey);
+  let prevRes = db[pKey] ? (db[pKey].endingReserveBalance !== undefined ? db[pKey].endingReserveBalance : getEndingReserve(pKey)) : 0;
+  
+  let expItem = d.expenses ? d.expenses.find(e => e.desc.includes("เบิกเงินสำรอง")) : null;
+  let curWithdraw = expItem ? (parseFloat(expItem.amount) || 0) : 0;
+
+  let totalSpend = 0;
+  let html = "";
+  d.reserveSpends.forEach((item, idx) => {
+    totalSpend += parseFloat(item.amount) || 0;
+    html += `<tr>
+      <td style="padding:6px 8px;border-bottom:1px solid var(--line);">${item.desc}</td>
+      <td style="padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;font-weight:bold;">${(parseFloat(item.amount)||0).toLocaleString('th-TH',{minimumFractionDigits:2})}</td>
+      <td style="padding:6px 8px;border-bottom:1px solid var(--line);text-align:center;"><button class="danger" style="padding:2px 6px;font-size:10px" onclick="removeModalReserveSpend(${idx})">ลบ</button></td>
+    </tr>`;
+  });
+
+  document.getElementById("modalReserveSpendTableBody").innerHTML = html || `<tr><td colspan="3" style="text-align:center;color:var(--muted);padding:10px;">ยังไม่มีรายการเบิกจ่ายจริงในเดือนนี้</td></tr>`;
+
+  let endingRes = (prevRes + curWithdraw) - totalSpend;
+  d.endingReserveBalance = endingRes;
+
+  document.getElementById("modalResPrev").textContent = `฿${prevRes.toLocaleString('th-TH',{minimumFractionDigits:2})}`;
+  document.getElementById("modalResWithdraw").textContent = `฿${curWithdraw.toLocaleString('th-TH',{minimumFractionDigits:2})}`;
+  document.getElementById("modalResEnding").textContent = `฿${endingRes.toLocaleString('th-TH',{minimumFractionDigits:2})}`;
+
+  saveDB();
 }
 
-function closeUnpaidModal(){
-  document.getElementById("unpaidModal").style.display = "none";
+function addModalReserveSpend(){
+  let desc = document.getElementById("modalResDesc").value.trim();
+  let amount = parseFloat(document.getElementById("modalResAmount").value) || 0;
+  if(!desc){ alert("กรุณากรอกวัตถุประสงค์ / รายการจ่ายจริง"); return; }
+
+  let mName = document.getElementById("modalReserveMonth").value;
+  let yVal = document.getElementById("modalReserveYear").value;
+  let mIdx = monthNames.indexOf(mName);
+  let curKey = `${yVal}-${String(mIdx).padStart(2, '0')}`;
+
+  if(!db[curKey]){
+    let pKey = getPrecedingMonthKey(curKey);
+    let prevRes = db[pKey] ? (db[pKey].endingReserveBalance !== undefined ? db[pKey].endingReserveBalance : 0) : 0;
+    db[curKey] = {
+      images: [],
+      incomes: JSON.parse(JSON.stringify(defaultDefaultIncomes)),
+      expenses: JSON.parse(JSON.stringify(defaultDefaultExpenses)),
+      reserveSpends: [],
+      waterRate: 18,
+      waterHouses: [],
+      note: "",
+      endingReserveBalance: prevRes
+    };
+  }
+  let d = db[curKey];
+  if(!d.reserveSpends) d.reserveSpends = [];
+  d.reserveSpends.push({ desc, month: mName, year: yVal, amount });
+
+  document.getElementById("modalResDesc").value = "";
+  document.getElementById("modalResAmount").value = "";
+  saveDB();
+  renderModalReserveData();
+}
+
+function removeModalReserveSpend(idx){
+  let mName = document.getElementById("modalReserveMonth").value;
+  let yVal = document.getElementById("modalReserveYear").value;
+  let mIdx = monthNames.indexOf(mName);
+  let curKey = `${yVal}-${String(mIdx).padStart(2, '0')}`;
+
+  let d = db[curKey];
+  if(d && d.reserveSpends){
+    d.reserveSpends.splice(idx, 1);
+    saveDB();
+    renderModalReserveData();
+  }
+}
+
+function exportReserveModalImage(){
+  const captureElement = document.getElementById("reserveCaptureArea");
+  html2canvas(captureElement, { scale: 2, useCORS: true }).then(canvas => {
+    let mName = document.getElementById("modalReserveMonth").value;
+    let yVal = document.getElementById("modalReserveYear").value;
+    let link = document.createElement("a");
+    link.download = `Reserve_Report_${mName}_${yVal}.png`;
+    link.href = canvas.toDataURL("image/png");
+    link.click();
+  }).catch(err => {
+    alert("เกิดข้อผิดพลาดในการบันทึกรูปภาพรายงานเงินสำรอง");
+  });
 }
 
 function groupUnpaidHouses(unpaidList){
@@ -647,24 +1502,54 @@ function groupUnpaidHouses(unpaidList){
       map[item.houseNo] = { houseNo: item.houseNo, monthsCount: 0, totalRemaining: 0, records: [] };
     }
     map[item.houseNo].monthsCount += 1;
-    map[item.houseNo].totalRemaining += parseFloat(item.remaining) || 0;
+    map[item.houseNo].totalRemaining += (parseFloat(item.remaining) || 0) + (parseFloat(item.otherFee) || 0);
     map[item.houseNo].records.push(item);
   });
   return Object.values(map);
 }
 
 function renderUnpaidTable(){
-  let curKey = getCurrentKey();
+  let curKey = getUnpaidCurrentKey();
+  if(!db[curKey]){
+    let carriedUnpaid = findLatestAvailableUnpaid(curKey);
+    db[curKey] = {
+      images: [],
+      incomes: JSON.parse(JSON.stringify(defaultDefaultIncomes)),
+      expenses: JSON.parse(JSON.stringify(defaultDefaultExpenses)),
+      reserveSpends: [],
+      waterRate: 18,
+      waterHouses: [],
+      note: ""
+    };
+    db[curKey].incomes.find(i => i.desc.includes("ค่าส่วนกลาง")).unpaidHouses = carriedUnpaid;
+  } else {
+    let centralItem = db[curKey].incomes.find(i => i.desc.includes("ค่าส่วนกลาง"));
+    if(!centralItem){
+      db[curKey].incomes.unshift(JSON.parse(JSON.stringify(defaultDefaultIncomes[0])));
+      centralItem = db[curKey].incomes.find(i => i.desc.includes("ค่าส่วนกลาง"));
+    }
+    if(!centralItem.unpaidHouses && !centralItem._explicitlyCleared){
+      centralItem.unpaidHouses = findLatestAvailableUnpaid(curKey);
+    }
+  }
+
   let centralItem = db[curKey].incomes.find(i => i.desc.includes("ค่าส่วนกลาง"));
-  if(!centralItem) return;
   if(!centralItem.unpaidHouses) centralItem.unpaidHouses = [];
+
+  let searchQuery = document.getElementById("houseSearchQuery") ? document.getElementById("houseSearchQuery").value.trim().toLowerCase() : "";
 
   let html = "";
   let totalRemaining = 0;
   centralItem.unpaidHouses.forEach((item, idx) => {
-    totalRemaining += parseFloat(item.remaining) || 0;
+    let rem = parseFloat(item.remaining) || 0;
+    let oth = parseFloat(item.otherFee) || 0;
+    let rowTotal = rem + oth;
+    totalRemaining += rowTotal;
+
+    if(searchQuery && !String(item.houseNo).toLowerCase().includes(searchQuery)) return;
+
     html += `<tr>
-      <td><input type="text" value="${item.houseNo}" oninput="updateUnpaid(${idx}, 'houseNo', this.value)"></td>
+      <td><a href="javascript:void(0)" onclick="openUnpaidHouseBill(${idx})" style="color:var(--danger);font-weight:bold;text-decoration:underline;" title="คลิกเพื่อดูใบเสร็จค้างชำระ">${item.houseNo}</a></td>
       <td>
         <select onchange="updateUnpaid(${idx}, 'month', this.value)">
           <option value="มกราคม" ${item.month==='มกราคม'?'selected':''}>มกราคม</option>
@@ -687,107 +1572,21 @@ function renderUnpaidTable(){
           <option value="2570" ${item.year==='2570'?'selected':''}>2570</option>
           <option value="2571" ${item.year==='2571'?'selected':''}>2571</option>
           <option value="2572" ${item.year==='2572'?'selected':''}>2572</option>
-          <option value="2573" ${item.year==='2573'?'selected':''}>2573</option>
         </select>
       </td>
       <td class="num"><input type="number" value="${item.paid}" step="0.01" style="text-align:right" oninput="updateUnpaid(${idx}, 'paid', this.value)"></td>
       <td class="num"><input type="number" value="${item.remaining}" step="0.01" style="text-align:right;font-weight:bold;color:var(--danger)" oninput="updateUnpaid(${idx}, 'remaining', this.value)"></td>
+      <td>
+        <input type="text" value="${item.otherDesc || ''}" placeholder="ชื่อรายการ" style="margin-bottom:3px;font-size:11px;" oninput="updateUnpaid(${idx}, 'otherDesc', this.value)">
+        <input type="number" value="${item.otherFee || 0}" step="0.01" style="text-align:right" placeholder="0.00" oninput="updateUnpaid(${idx}, 'otherFee', this.value)">
+      </td>
+      <td class="num" style="font-weight:bold;color:var(--danger);">${rowTotal.toLocaleString('th-TH',{minimumFractionDigits:2})}</td>
       <td class="no-print" style="text-align:center"><button class="danger" style="padding:4px 8px;font-size:11px" onclick="removeUnpaidHouse(${idx})">ลบ</button></td>
     </tr>`;
   });
-  document.getElementById("unpaidTableBody").innerHTML = html || `<tr><td colspan="6" style="text-align:center;color:var(--muted)">ยังไม่มีข้อมูลบ้านค้างชำระ</td></tr>`;
-  document.getElementById("unpaidTotalSum").textContent = `รวมยอดค้างคงเหลือสุทธิ: ฿${totalRemaining.toLocaleString('th-TH',{minimumFractionDigits:2})}`;
-}
-
-function renderReserveTable(){
-  let curKey = getCurrentKey();
-  let d = db[curKey];
-  if(!d.reserveSpends) d.reserveSpends = [];
-
-  let html = "";
-  let totalSpend = 0;
-
-  d.reserveSpends.forEach((item, idx) => {
-    totalSpend += parseFloat(item.amount) || 0;
-    html += `<tr>
-      <td><input type="text" value="${item.desc}" oninput="updateReserveSpend(${idx}, 'desc', this.value)"></td>
-      <td>
-        <select onchange="updateReserveSpend(${idx}, 'month', this.value)">
-          <option value="มกราคม" ${item.month==='มกราคม'?'selected':''}>มกราคม</option>
-          <option value="กุมภาพันธ์" ${item.month==='กุมภาพันธ์'?'selected':''}>กุมภาพันธ์</option>
-          <option value="มีนาคม" ${item.month==='มีนาคม'?'selected':''}>มีนาคม</option>
-          <option value="เมษายน" ${item.month==='เมษายน'?'selected':''}>เมษายน</option>
-          <option value="พฤษภาคม" ${item.month==='พฤษภาคม'?'selected':''}>พฤษภาคม</option>
-          <option value="มิถุนายน" ${item.month==='มิถุนายน'?'selected':''}>มิถุนายน</option>
-          <option value="กรกฎาคม" ${item.month==='กรกฎาคม'?'selected':''}>กรกฎาคม</option>
-          <option value="สิงหาคม" ${item.month==='สิงหาคม'?'selected':''}>สิงหาคม</option>
-          <option value="กันยายน" ${item.month==='กันยายน'?'selected':''}>กันยายน</option>
-          <option value="ตุลาคม" ${item.month==='ตุลาคม'?'selected':''}>ตุลาคม</option>
-          <option value="พฤศจิกายน" ${item.month==='พฤศจิกายน'?'selected':''}>พฤศจิกายน</option>
-          <option value="ธันวาคม" ${item.month==='ธันวาคม'?'selected':''}>ธันวาคม</option>
-        </select>
-      </td>
-      <td>
-        <select onchange="updateReserveSpend(${idx}, 'year', this.value)">
-          <option value="2569" ${item.year==='2569'?'selected':''}>2569</option>
-          <option value="2570" ${item.year==='2570'?'selected':''}>2570</option>
-          <option value="2571" ${item.year==='2571'?'selected':''}>2571</option>
-          <option value="2572" ${item.year==='2572'?'selected':''}>2572</option>
-        </select>
-      </td>
-      <td class="num"><input type="number" value="${item.amount}" step="0.01" style="text-align:right;color:var(--danger)" oninput="updateReserveSpend(${idx}, 'amount', this.value)"></td>
-      <td class="no-print" style="text-align:center"><button class="danger" style="padding:4px 8px;font-size:11px" onclick="removeReserveSpend(${idx})">ลบ</button></td>
-    </tr>`;
-  });
-  document.getElementById("reserveSpendTableBody").innerHTML = html || `<tr><td colspan="5" style="text-align:center;color:var(--muted)">ยังไม่มีรายการจ่ายจริงในเดือนนี้</td></tr>`;
-
-  let expItem = d.expenses ? d.expenses.find(e => e.desc.includes("เบิกเงินสำรอง")) : null;
-  let curWithdraw = expItem ? (parseFloat(expItem.amount) || 0) : 0;
-  let endingRes = (currentPrevReserve + curWithdraw) - totalSpend;
-  d.endingReserveBalance = endingRes;
-
-  document.getElementById("reserveSummaryText").textContent = `ยอดยกมา: ฿${currentPrevReserve.toLocaleString('th-TH',{minimumFractionDigits:2})} | ยอดเบิกหน้าหลัก: ฿${curWithdraw.toLocaleString('th-TH',{minimumFractionDigits:2})} | ยอดจ่ายรวม: ฿${totalSpend.toLocaleString('th-TH',{minimumFractionDigits:2})}`;
-  document.getElementById("reserveEndingBalance").textContent = `ยอดเงินสำรองคงเหลือ: ฿${endingRes.toLocaleString('th-TH',{minimumFractionDigits:2})}`;
-  saveDB();
-}
-
-function addReserveSpend(){
-  let desc = document.getElementById("resDesc").value.trim();
-  let month = document.getElementById("resSMonth").value;
-  let year = document.getElementById("resSYear").value;
-  let amount = parseFloat(document.getElementById("resSAmount").value) || 0;
-
-  if(!desc){ alert("กรุณากรอกวัตถุประสงค์ / รายการ"); return; }
-
-  let curKey = getCurrentKey();
-  let d = db[curKey];
-  if(!d.reserveSpends) d.reserveSpends = [];
-  d.reserveSpends.push({ desc, month, year, amount });
-
-  document.getElementById("resDesc").value = "";
-  document.getElementById("resSAmount").value = "";
-  saveDB();
-  renderReserveTable();
-}
-
-function updateReserveSpend(idx, field, val){
-  let curKey = getCurrentKey();
-  let d = db[curKey];
-  if(d.reserveSpends && d.reserveSpends[idx]){
-    d.reserveSpends[idx][field] = (field === 'amount') ? (parseFloat(val) || 0) : val;
-    saveDB();
-    renderReserveTable();
-  }
-}
-
-function removeReserveSpend(idx){
-  let curKey = getCurrentKey();
-  let d = db[curKey];
-  if(d.reserveSpends){
-    d.reserveSpends.splice(idx, 1);
-    saveDB();
-    renderReserveTable();
-  }
+  document.getElementById("unpaidTableBody").innerHTML = html || `<tr><td colspan="8" style="text-align:center;color:var(--muted)">ไม่พบข้อมูลบ้านเลขที่ที่ค้นหาในเดือนนี้</td></tr>`;
+  document.getElementById("unpaidTotalSumCount").textContent = `รวมบ้านค้างทั้งหมด: ${centralItem.unpaidHouses.length} หลัง`;
+  document.getElementById("unpaidTotalSumAmount").textContent = `รวมยอดค้างคงเหลือสุทธิ: ฿${totalRemaining.toLocaleString('th-TH',{minimumFractionDigits:2})}`;
 }
 
 function addUnpaidHouse(){
@@ -799,10 +1598,23 @@ function addUnpaidHouse(){
   let remaining = parseFloat(document.getElementById("upRemaining").value) || 500;
   if(!houseNo){ alert("กรุณากรอกเลขที่บ้าน"); return; }
 
-  let curKey = getCurrentKey();
+  let curKey = getUnpaidCurrentKey();
+  if(!db[curKey]){
+    db[curKey] = {
+      images: [],
+      incomes: JSON.parse(JSON.stringify(defaultDefaultIncomes)),
+      expenses: JSON.parse(JSON.stringify(defaultDefaultExpenses)),
+      reserveSpends: [],
+      waterRate: 18,
+      waterHouses: [],
+      note: ""
+    };
+  }
+
   let centralItem = db[curKey].incomes.find(i => i.desc.includes("ค่าส่วนกลาง"));
   if(centralItem){
     if(!centralItem.unpaidHouses) centralItem.unpaidHouses = [];
+    centralItem._explicitlyCleared = false;
     
     let startMonthIdx = monthNames.indexOf(startMonthName);
     
@@ -814,7 +1626,7 @@ function addUnpaidHouse(){
         tYear += 1;
       }
       let tMonthName = monthNames[tMonthIdx];
-      centralItem.unpaidHouses.push({ houseNo, month: tMonthName, year: String(tYear), paid, remaining });
+      centralItem.unpaidHouses.push({ houseNo, month: tMonthName, year: String(tYear), paid, remaining, otherDesc: "", otherFee: 0 });
     }
 
     document.getElementById("upHouseNo").value = "";
@@ -828,50 +1640,41 @@ function addUnpaidHouse(){
 }
 
 function updateUnpaid(idx, field, val){
-  let curKey = getCurrentKey();
+  let curKey = getUnpaidCurrentKey();
   let centralItem = db[curKey].incomes.find(i => i.desc.includes("ค่าส่วนกลาง"));
   if(centralItem && centralItem.unpaidHouses[idx]){
-    centralItem.unpaidHouses[idx][field] = (field === 'houseNo' || field === 'month' || field === 'year') ? val : (parseFloat(val) || 0);
+    centralItem.unpaidHouses[idx][field] = (field === 'houseNo' || field === 'month' || field === 'year' || field === 'otherDesc') ? val : (parseFloat(val) || 0);
     saveDB();
-    renderUnpaidTable();
+
+    let item = centralItem.unpaidHouses[idx];
+    let rem = parseFloat(item.remaining) || 0;
+    let oth = parseFloat(item.otherFee) || 0;
+    let rowTotal = rem + oth;
+
+    let tbody = document.getElementById("unpaidTableBody");
+    if(tbody && tbody.rows[idx]){
+      let row = tbody.rows[idx];
+      row.cells[6].textContent = rowTotal.toLocaleString('th-TH',{minimumFractionDigits:2});
+    }
+
+    let totalRemaining = centralItem.unpaidHouses.reduce((sum, h) => sum + (parseFloat(h.remaining)||0) + (parseFloat(h.otherFee)||0), 0);
+    document.getElementById("unpaidTotalSumAmount").textContent = `รวมยอดค้างคงเหลือสุทธิ: ฿${totalRemaining.toLocaleString('th-TH',{minimumFractionDigits:2})}`;
     renderTables();
   }
 }
 
 function removeUnpaidHouse(idx){
-  let curKey = getCurrentKey();
+  let curKey = getUnpaidCurrentKey();
   let centralItem = db[curKey].incomes.find(i => i.desc.includes("ค่าส่วนกลาง"));
   if(centralItem && centralItem.unpaidHouses){
     centralItem.unpaidHouses.splice(idx, 1);
+    if(centralItem.unpaidHouses.length === 0){
+      centralItem._explicitlyCleared = true;
+    }
     saveDB();
     renderUnpaidTable();
     renderTables();
   }
-}
-
-function openHouseDetail(houseNo){
-  let curKey = getCurrentKey();
-  let centralItem = db[curKey].incomes.find(i => i.desc.includes("ค่าส่วนกลาง"));
-  if(!centralItem || !centralItem.unpaidHouses) return;
-
-  let records = centralItem.unpaidHouses.filter(u => u.houseNo === houseNo);
-  let totalRem = records.reduce((s, r) => s + (parseFloat(r.remaining) || 0), 0);
-
-  document.getElementById("houseDetailTitle").textContent = `รายละเอียดบ้านเลขที่ ${houseNo}`;
-  
-  let html = `<p><b>รายการเดือนที่ค้างชำระ:</b></p><ul>`;
-  records.forEach(r => {
-    html += `<li>เดือน <b>${r.month} ${r.year}</b> | จ่ายแล้ว: ${r.paid}฿ | คงเหลือ: <b style="color:var(--danger)">${r.remaining}฿</b></li>`;
-  });
-  html += `</ul><hr style="border:0;border-top:1px solid var(--line);margin:10px 0">`;
-  html += `<p style="font-size:15px;color:var(--danger);font-weight:bold;text-align:right;">รวมยอดค้างสุทธิ: ฿${totalRem.toLocaleString('th-TH',{minimumFractionDigits:2})}</p>`;
-
-  document.getElementById("houseDetailContent").innerHTML = html;
-  document.getElementById("houseDetailModal").style.display = "flex";
-}
-
-function closeHouseDetailModal(){
-  document.getElementById("houseDetailModal").style.display = "none";
 }
 
 function renderTables(){
@@ -886,7 +1689,7 @@ function renderTables(){
     
     let actionBtn = "";
     if(isCentral){
-      actionBtn = `<button class="warning" style="padding:5px 10px;font-size:12px;font-weight:bold" onclick="openUnpaidModal()">🔍 ดูรายละเอียดบ้านค้าง</button>`;
+      actionBtn = `<button class="danger" style="padding:5px 10px;font-size:12px;font-weight:bold" onclick="switchView('unpaid')">⚠️ จัดการบ้านค้างชำระ</button>`;
     } else if(isDef){
       actionBtn = `<span style="font-size:11px;color:var(--muted)">รายการหลัก</span>`;
     } else {
@@ -896,11 +1699,11 @@ function renderTables(){
     let unpaidSummaryHtml = "";
     if(isCentral && item.unpaidHouses && item.unpaidHouses.length > 0){
       let grouped = groupUnpaidHouses(item.unpaidHouses);
-      let grandTotalRemaining = item.unpaidHouses.reduce((sum, u) => sum + (parseFloat(u.remaining) || 0), 0);
+      let grandTotalRemaining = item.unpaidHouses.reduce((sum, u) => sum + (parseFloat(u.remaining) || 0) + (parseFloat(u.otherFee) || 0), 0);
 
       unpaidSummaryHtml = `<div style="margin-top:6px;font-size:12px;color:var(--danger);background:rgba(239,68,68,0.08);padding:8px;border-radius:6px;">
-        <b>⚠️ บ้านค้างชำระ (คลิกที่บ้านเพื่อดูรายละเอียด):</b><br>` + 
-        grouped.map(g => `• <a href="javascript:void(0)" onclick="openHouseDetail('${g.houseNo}')" style="color:var(--danger);font-weight:bold;text-decoration:underline;">บ้านเลขที่ ${g.houseNo}</a> ค้างรวม ${g.monthsCount} เดือน | คงเหลือรวม <b>${g.totalRemaining.toLocaleString('th-TH',{minimumFractionDigits:2})}฿</b>`).join('<br>') + 
+        <b>⚠️ บ้านค้างชำระ (คลิกปุ่มด้านบนเพื่อไปหน้าจัดการ):</b><br>` + 
+        grouped.map(g => `• บ้านเลขที่ ${g.houseNo} ค้างรวม ${g.monthsCount} เดือน | คงเหลือรวม <b>${g.totalRemaining.toLocaleString('th-TH',{minimumFractionDigits:2})}฿</b>`).join('<br>') + 
         `<hr style="border:0;border-top:1px dashed var(--danger);margin:6px 0">` +
         `<div style="text-align:right;font-weight:bold;font-size:13px;">รวมยอดบ้านค้างทั้งหมด: ฿${grandTotalRemaining.toLocaleString('th-TH',{minimumFractionDigits:2})}</div>` +
         `</div>`;
@@ -911,7 +1714,7 @@ function renderTables(){
         <input type="text" value="${item.desc}" ${isDef ? 'readonly title="รายการหลักประจำเดือน ไม่สามารถแก้ไขชื่อได้"' : ''} oninput="updateData('incomes', ${idx}, 'desc', this.value)">
         ${unpaidSummaryHtml}
       </td>
-      <td class="num"><input type="number" value="${item.amount}" step="0.01" oninput="updateData('incomes', ${idx}, 'amount', this.value)"></td>
+      <td class="num"><input type="number" value="${item.amount}" step="0.01" ${item.desc.includes("ค่าน้ำประปาหมู่บ้าน") ? 'readonly title="คำนวณอัตโนมัติจากระบบค่าน้ำประปา"' : ''} oninput="updateData('incomes', ${idx}, 'amount', this.value)"></td>
       <td class="no-print" style="text-align:center">${actionBtn}</td>
     </tr>`;
   });
@@ -936,7 +1739,6 @@ function updateData(type, idx, field, val){
   let curKey = getCurrentKey();
   db[curKey][type][idx][field] = field === 'amount' ? (parseFloat(val) || 0) : val;
   saveDB();
-  renderReserveTable();
   calculateTotals();
 }
 
@@ -1005,6 +1807,7 @@ function calculateTotals(){
   
   db[curKey].endingBalance = ending;
   saveDB();
+  renderResidentReportFull();
 }
 
 function renderImages(){
@@ -1012,38 +1815,50 @@ function renderImages(){
   let d = db[curKey];
   let container = document.getElementById("imageContainer");
   if(!d.images || d.images.length === 0){
-    container.innerHTML = `<span style="color:var(--muted);font-size:11px">ยังไม่มีรูปภาพเอกสารในเดือนนี้</span>`;
+    container.innerHTML = `<span style="color:var(--muted);font-size:11px">ยังไม่มีลิงก์รูปภาพเอกสารในคลังประจำเดือนนี้</span>`;
     return;
   }
   let html = "";
   d.images.forEach((img, idx) => {
     html += `<div class="img-card">
-      <img src="${img.src}" alt="${img.title}" onclick="window.open('${img.src}')" title="คลิกดูรูปใหญ่">
-      <p style="font-size:11px;margin:4px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${img.title}</p>
+      <img src="${img.src}" alt="${img.title}" onclick="openImageModal('${img.src}')" title="คลิกดูรูปใหญ่" style="cursor:pointer;" onerror="this.onerror=null;this.src='https://via.placeholder.com/120x90?text=Invalid+URL';">
+      <p style="font-size:11px;margin:4px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${img.title}">${img.title}</p>
       <button onclick="delImage(${idx})">ลบ</button>
     </div>`;
   });
   container.innerHTML = html;
 }
 
-function addImage(){
-  let fileInput = document.getElementById("imgFile");
-  let titleInput = document.getElementById("imgTitle");
-  let file = fileInput.files[0];
-  if(!file){ alert("กรุณาเลือกไฟล์รูปภาพ"); return; }
-  let title = titleInput.value.trim() || "เอกสาร / สมุดบัญชี";
+function convertDriveLink(url){
+  if(!url) return "";
+  let match = url.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) || url.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+  if(match && match[1]){
+    return `https://lh3.googleusercontent.com/d/${match[1]}`;
+  }
+  return url;
+}
 
-  let reader = new FileReader();
-  reader.onload = function(e){
-    let curKey = getCurrentKey();
-    if(!db[curKey].images) db[curKey].images = [];
-    db[curKey].images.push({ title, src: e.target.result });
-    fileInput.value = "";
-    titleInput.value = "";
-    saveDB();
-    renderImages();
-  };
-  reader.readAsDataURL(file);
+function addImage(){
+  let titleInput = document.getElementById("imgTitle");
+  let urlInput = document.getElementById("imgUrl");
+  let title = titleInput.value.trim();
+  let rawUrl = urlInput.value.trim();
+
+  if(!title || !rawUrl){
+    alert("กรุณากรอกชื่อรูปและวางลิงก์รูปภาพให้ครบถ้วน");
+    return;
+  }
+
+  let finalUrl = convertDriveLink(rawUrl);
+
+  let curKey = getCurrentKey();
+  if(!db[curKey].images) db[curKey].images = [];
+  db[curKey].images.push({ title, src: finalUrl });
+
+  titleInput.value = "";
+  urlInput.value = "";
+  saveDB();
+  renderImages();
 }
 
 function delImage(idx){
@@ -1053,8 +1868,17 @@ function delImage(idx){
   renderImages();
 }
 
+function openImageModal(src){
+  document.getElementById("modalFullImage").src = src;
+  document.getElementById("imageModal").style.display = "flex";
+}
+
+function closeImageModal(){
+  document.getElementById("imageModal").style.display = "none";
+}
+
 function exportAsImage(){
-  const captureElement = document.getElementById("captureArea");
+  const captureElement = document.getElementById("mainDashboardView");
   const noPrints = document.querySelectorAll(".no-print");
   noPrints.forEach(el => el.style.display = "none");
 
@@ -1070,9 +1894,21 @@ function exportAsImage(){
   });
 }
 
+function exportResidentReportImage(){
+  const captureElement = document.getElementById("residentReportCaptureArea");
+  html2canvas(captureElement, { scale: 2, useCORS: true }).then(canvas => {
+    let link = document.createElement("a");
+    link.download = `Resident_Report_${currentMonthStr.replace(' ', '_')}.png`;
+    link.href = canvas.toDataURL("image/png");
+    link.click();
+  }).catch(err => {
+    alert("เกิดข้อผิดพลาดในการบันทึกรูปภาพรายงาน");
+  });
+}
+
 async function exportAsPDF(){
   const { jsPDF } = window.jspdf;
-  const captureElement = document.getElementById("captureArea");
+  const captureElement = document.getElementById("mainDashboardView");
   const noPrints = document.querySelectorAll(".no-print");
   noPrints.forEach(el => el.style.display = "none");
 
