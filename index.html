@@ -6,11 +6,6 @@
 <title>The Master House | Financial & Water Management System</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script>
-  const SUPABASE_URL = 'https://kvirkgpilwmmxpklimhv.supabase.co';
-  const SUPABASE_KEY = 'sb_publishable_JyqfeNC05khJoQY5239h9g_8V8IyjSr';
-  const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-</script>
 <style>
 :root{
   --bg:#0f172a;--panel:#1e293b;--ink:#f8fafc;--muted:#94a3b8;--line:#334155;
@@ -29,6 +24,10 @@ header{display:flex;justify-content:space-between;align-items:center;background:
 
 .header-tools{display:flex;align-items:center;gap:15px;flex-wrap:wrap}
 .desktop-clock{font-size:13px;font-weight:bold;color:var(--primary);background:rgba(56,189,248,0.1);padding:6px 12px;border-radius:8px;border:1px solid var(--line)}
+.cloud-status{font-size:11px;color:var(--muted);padding:6px 9px;border:1px solid var(--line);border-radius:8px;max-width:230px}
+.cloud-status.ok{color:var(--success);border-color:var(--success)}
+.cloud-status.error{color:var(--danger);border-color:var(--danger)}
+.auth-help{font-size:12px;color:var(--muted);line-height:1.6;margin-top:10px}
 
 .nav-switch{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:15px}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:15px;margin-bottom:15px;box-shadow:0 2px 4px rgba(0,0,0,0.02)}
@@ -71,6 +70,8 @@ button.danger{background:var(--danger);color:white;border-color:var(--danger);fo
       <p>ระบบบัญชีและจัดการค่าน้ำประปาหมู่บ้าน</p>
     </div>
     <div class="header-tools">
+      <span id="cloudStatus" class="cloud-status">กำลังตรวจสอบ Cloud...</span>
+      <button type="button" id="cloudSignOutBtn" onclick="handleSupabaseLogout()" style="display:none">ออกจากระบบ</button>
       <div id="desktopClock" class="desktop-clock">--:--:--</div>
       <button type="button" id="themeToggleBtn" onclick="toggleTheme()">🌙 โหมดกลางคืน</button>
     </div>
@@ -450,64 +451,244 @@ button.danger{background:var(--danger);color:white;border-color:var(--danger);fo
 </div>
 
 
+<!-- Supabase Login: protects the village financial data -->
+<div class="modal-overlay" id="cloudLoginModal" style="display:none;z-index:10000">
+  <div class="modal-box" style="max-width:420px">
+    <div class="modal-header">
+      <h3 style="color:var(--primary);margin:0">เข้าสู่ระบบ The Master House</h3>
+    </div>
+    <form onsubmit="handleSupabaseLogin(event)">
+      <div class="modal-body">
+        <p style="font-size:13px;color:var(--muted);margin-top:0">กรุณาเข้าสู่ระบบเพื่อเปิดดูและบันทึกข้อมูลบัญชีหมู่บ้าน</p>
+        <label for="cloudLoginEmail">อีเมล</label>
+        <input type="email" id="cloudLoginEmail" autocomplete="username" required placeholder="อีเมลที่ได้รับอนุญาต" style="margin-bottom:12px">
+        <label for="cloudLoginPassword">รหัสผ่าน</label>
+        <input type="password" id="cloudLoginPassword" autocomplete="current-password" required placeholder="รหัสผ่าน" style="margin-bottom:8px">
+        <p id="cloudLoginError" style="display:none;color:var(--danger);font-size:12px;margin:8px 0 0"></p>
+        <p class="auth-help">บัญชีผู้ใช้ต้องถูกสร้างไว้ใน Supabase Auth โดยผู้ดูแลระบบก่อน หน้านี้ไม่มีปุ่มสมัครสมาชิก เพื่อไม่ให้บุคคลทั่วไปสร้างบัญชีเข้าถึงข้อมูลได้</p>
+      </div>
+      <div class="modal-footer" style="justify-content:flex-end">
+        <button type="submit" id="cloudLoginSubmit" class="primary">เข้าสู่ระบบและโหลดข้อมูล</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <script>
 const monthNames = ["", "มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"];
 const dayNames = ["อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์"];
+/* ================================================================= */
+/* SUPABASE CLOUD CONNECTION                                         */
+/* ================================================================= */
+// ค่าการเชื่อมต่อจาก Supabase Dashboard (ใช้ Publishable Key เท่านั้น)
+const SUPABASE_URL = "https://kvirkgpilwmmxpklimhv.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_JyqfeNC05khJoQY5239h9g_8V8IyjSr";
+const SUPABASE_TABLE = "master_house_state";
+const supabaseClient = (window.supabase && window.supabase.createClient)
+  ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY)
+  : null;
 
-/* SUPABASE SYNC FUNCTIONS */
-async function loadDataFromSupabase(curKey) {
-  try {
-    let { data, error } = await supabase
-      .from('monthly_accounts')
-      .select('data')
-      .eq('month_key', curKey)
-      .maybeSingle();
-    if (data && data.data) {
-      db[curKey] = data.data;
-    }
-  } catch(e) {
-    console.error("Load error:", e);
+let activeCloudUser = null;
+let cloudReady = false;
+let cloudSaveTimer = null;
+let cloudSaveQueue = Promise.resolve();
+let appStartInProgress = false;
+
+function setCloudStatus(message, state = "info") {
+  const el = document.getElementById("cloudStatus");
+  if (!el) return;
+  el.textContent = message;
+  el.className = "cloud-status" + (state === "ok" ? " ok" : state === "error" ? " error" : "");
+}
+
+function showCloudLogin(message = "") {
+  const modal = document.getElementById("cloudLoginModal");
+  const errorEl = document.getElementById("cloudLoginError");
+  if (modal) modal.style.display = "flex";
+  if (errorEl) {
+    errorEl.textContent = message;
+    errorEl.style.whiteSpace = "pre-wrap";
+    errorEl.style.overflowWrap = "anywhere";
+    errorEl.style.display = message ? "block" : "none";
   }
 }
 
-async function saveDataToSupabase(curKey) {
-  try {
-    await supabase
-      .from('monthly_accounts')
-      .upsert({
-        month_key: curKey,
-        data: db[curKey],
-        updated_at: new Date().toISOString()
-      }, { onConflict: 'month_key' });
-  } catch(e) {
-    console.error("Save error:", e);
+function describeSupabaseError(error) {
+  const code = error && error.code ? String(error.code) : "ไม่มีรหัสข้อผิดพลาด";
+  const message = error && error.message ? String(error.message) : String(error || "ไม่ทราบสาเหตุ");
+  const details = error && error.details ? String(error.details) : "";
+  const hint = error && error.hint ? String(error.hint) : "";
+  let nextStep = "ตรวจสอบรายละเอียดด้านล่างใน Supabase Dashboard และตรวจสอบว่าได้รันไฟล์ SQL Setup ในโปรเจกต์เดียวกับ URL ใน index.html แล้ว";
+
+  if (code === "PGRST205" || /could not find the table|table .* not found|relation .* does not exist/i.test(message)) {
+    nextStep = "ไม่พบตาราง public.master_house_state หรือ API ยังไม่อัปเดต: เปิด Supabase > SQL Editor แล้วรันไฟล์ The_Master_House_Supabase_Setup.sql จากนั้นรอสักครู่แล้วลองเข้าสู่ระบบใหม่";
+  } else if (code === "42501" || /permission denied|row-level security|violates row-level security/i.test(message)) {
+    nextStep = "สิทธิ์ตารางหรือ RLS ไม่อนุญาต: เปิด Supabase > SQL Editor แล้วรันไฟล์ The_Master_House_Supabase_Setup.sql อีกครั้งด้วยบัญชีเจ้าของโปรเจกต์";
+  }
+
+  return "เข้าสู่ระบบสำเร็จ แต่โหลด/สร้างข้อมูลในฐานข้อมูลไม่สำเร็จ\n\nสาเหตุที่ระบบได้รับ: " + message +
+    "\nรหัสข้อผิดพลาด: " + code +
+    (details ? "\nรายละเอียดเพิ่มเติม: " + details : "") +
+    (hint ? "\nคำแนะนำจาก Supabase: " + hint : "") +
+    "\n\nวิธีตรวจสอบ: " + nextStep;
+}
+
+async function saveAppDataToCloud() {
+  if (!supabaseClient || !activeCloudUser) throw new Error("ยังไม่ได้เข้าสู่ระบบ Supabase");
+
+  const payload = JSON.parse(JSON.stringify({
+    db: db,
+    reserveExpensesDb: reserveExpensesDb,
+    waterDb: waterDb,
+    waterRate: Number(document.getElementById("waterRate")?.value || 6)
+  }));
+
+  setCloudStatus("กำลังบันทึกข้อมูล...", "info");
+  const { error } = await supabaseClient
+    .from(SUPABASE_TABLE)
+    .upsert({
+      id: "main",
+      payload: payload,
+      updated_at: new Date().toISOString()
+    }, { onConflict: "id" });
+
+  if (error) throw error;
+  const savedAt = new Date().toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  setCloudStatus(`Cloud พร้อมใช้งาน · บันทึก ${savedAt}`, "ok");
+}
+
+function scheduleCloudSave() {
+  if (!cloudReady || !activeCloudUser || !supabaseClient) return;
+  setCloudStatus("มีข้อมูลรอบันทึก...", "info");
+  if (cloudSaveTimer) clearTimeout(cloudSaveTimer);
+  cloudSaveTimer = setTimeout(() => {
+    cloudSaveQueue = cloudSaveQueue
+      .catch(() => {})
+      .then(() => saveAppDataToCloud())
+      .catch(error => {
+        console.error("Supabase save error:", error);
+        setCloudStatus("บันทึก Cloud ไม่สำเร็จ · ตรวจสอบการเชื่อมต่อ", "error");
+      });
+  }, 800);
+}
+
+async function loadAppDataFromCloud() {
+  const { data, error } = await supabaseClient
+    .from(SUPABASE_TABLE)
+    .select("payload")
+    .eq("id", "main")
+    .maybeSingle();
+
+  if (error) throw error;
+
+  if (data && data.payload) {
+    const saved = data.payload;
+    if (saved.db && typeof saved.db === "object") db = saved.db;
+    if (saved.reserveExpensesDb && typeof saved.reserveExpensesDb === "object") reserveExpensesDb = saved.reserveExpensesDb;
+    if (saved.waterDb && typeof saved.waterDb === "object") waterDb = saved.waterDb;
+    if (saved.waterRate !== undefined && document.getElementById("waterRate")) {
+      document.getElementById("waterRate").value = saved.waterRate;
+    }
+    setCloudStatus("โหลดข้อมูลจาก Cloud สำเร็จ", "ok");
+  } else {
+    // First login: create the initial cloud record from the supplied starter data.
+    await saveAppDataToCloud();
   }
 }
 
-async function loadWaterFromSupabase(wKey) {
+async function startAppForUser(user) {
+  if (appStartInProgress) return;
+  appStartInProgress = true;
+  activeCloudUser = user;
+  cloudReady = false;
+  const modal = document.getElementById("cloudLoginModal");
+  if (modal) modal.style.display = "none";
+  const signOutBtn = document.getElementById("cloudSignOutBtn");
+  if (signOutBtn) signOutBtn.style.display = "inline-block";
+  setCloudStatus("กำลังโหลดข้อมูลจาก Cloud...", "info");
+
   try {
-    let { data, error } = await supabase
-      .from('monthly_accounts')
-      .select('data')
-      .eq('month_key', 'water_' + wKey)
-      .maybeSingle();
-    if (data && data.data) {
-      waterDb[wKey] = data.data;
-    }
-  } catch(e) {}
+    await loadAppDataFromCloud();
+    cloudReady = true;
+    changeMonth();
+    setCloudStatus(`เชื่อมต่อแล้ว · ${user.email || "ผู้ใช้งาน"}`, "ok");
+    // บันทึกการตั้งต้น/รายการหลักที่ระบบเติมให้ในครั้งแรกหลังโหลดข้อมูลสำเร็จ
+    scheduleCloudSave();
+  } catch (error) {
+    console.error("Supabase load error:", error);
+    cloudReady = false;
+    setCloudStatus("เชื่อมต่อฐานข้อมูลไม่สำเร็จ", "error");
+    showCloudLogin(describeSupabaseError(error));
+    if (signOutBtn) signOutBtn.style.display = "none";
+    activeCloudUser = null;
+    try { await supabaseClient.auth.signOut(); } catch (signOutError) { console.warn(signOutError); }
+  } finally {
+    appStartInProgress = false;
+  }
 }
 
-async function saveWaterToSupabase(wKey) {
-  try {
-    await supabase
-      .from('monthly_accounts')
-      .upsert({
-        month_key: 'water_' + wKey,
-        data: waterDb[wKey],
-        updated_at: new Date().toISOString()
-      }, { onConflict: 'month_key' });
-  } catch(e) {}
+async function initializeSupabaseApp() {
+  if (!supabaseClient) {
+    setCloudStatus("โหลด Supabase Library ไม่สำเร็จ", "error");
+    showCloudLogin("ไม่สามารถโหลด Supabase Client จาก CDN ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วรีเฟรชหน้าเว็บ");
+    return;
+  }
+
+  setCloudStatus("กำลังตรวจสอบบัญชีผู้ใช้...", "info");
+  const { data, error } = await supabaseClient.auth.getSession();
+  if (error) {
+    setCloudStatus("ตรวจสอบบัญชีไม่สำเร็จ", "error");
+    showCloudLogin(error.message);
+    return;
+  }
+
+  if (data.session && data.session.user) {
+    await startAppForUser(data.session.user);
+  } else {
+    setCloudStatus("ยังไม่ได้เข้าสู่ระบบ Cloud", "info");
+    showCloudLogin();
+  }
 }
+
+async function handleSupabaseLogin(event) {
+  event.preventDefault();
+  if (!supabaseClient) return;
+
+  const email = document.getElementById("cloudLoginEmail").value.trim();
+  const password = document.getElementById("cloudLoginPassword").value;
+  const submitBtn = document.getElementById("cloudLoginSubmit");
+  const errorEl = document.getElementById("cloudLoginError");
+  submitBtn.disabled = true;
+  submitBtn.textContent = "กำลังเข้าสู่ระบบ...";
+  errorEl.style.display = "none";
+
+  const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+  submitBtn.disabled = false;
+  submitBtn.textContent = "เข้าสู่ระบบและโหลดข้อมูล";
+
+  if (error) {
+    errorEl.textContent = "เข้าสู่ระบบไม่สำเร็จ: " + error.message;
+    errorEl.style.display = "block";
+    return;
+  }
+
+  await startAppForUser(data.user);
+}
+
+async function handleSupabaseLogout() {
+  if (!supabaseClient) return;
+  if (cloudSaveTimer) {
+    clearTimeout(cloudSaveTimer);
+    cloudSaveTimer = null;
+    await cloudSaveQueue.catch(() => {});
+    if (cloudReady && activeCloudUser) {
+      try { await saveAppDataToCloud(); } catch (error) { console.error(error); }
+    }
+  }
+  await supabaseClient.auth.signOut();
+  window.location.reload();
+}
+
 
 /* Desktop Clock & Theme Toggle */
 function updateClock(){
@@ -517,7 +698,7 @@ function updateClock(){
   let m = monthNames[now.getMonth() + 1];
   let y = now.getFullYear() + 543;
   let timeStr = now.toTimeString().split(' ')[0];
-  document.getElementById("desktopClock").textContent = `วัน${dName} ที่ ${d} ${m} ${y} | 🕒 ${timeStr}`;
+  document.getElementById("desktopClock", ).textContent = `วัน${dName} ที่ ${d} ${m} ${y} | 🕒 ${timeStr}`;
 }
 setInterval(updateClock, 1000);
 updateClock();
@@ -613,7 +794,7 @@ function getEnding(targetKey){
 let currentPrevBal = 0;
 let currentMonthStr = "";
 
-async function changeMonth(){
+function changeMonth(){
   let m = parseInt(document.getElementById("selMonth").value);
   let y = parseInt(document.getElementById("selYear").value);
   let pKey = `${y}-${String(m).padStart(2, '0')}`;
@@ -633,21 +814,18 @@ async function changeMonth(){
       incomes: JSON.parse(JSON.stringify(defaultIncomes)),
       expenses: JSON.parse(JSON.stringify(defaultExpenses))
     };
+  } else {
+    defaultIncomes.forEach(def => {
+      if(!db[curKey].incomes.some(i => i.desc === def.desc)){
+        db[curKey].incomes.unshift({desc: def.desc, amount: 0, isDefault: true, isWaterLinked: def.isWaterLinked});
+      }
+    });
+    defaultExpenses.forEach(def => {
+      if(!db[curKey].expenses.some(e => e.desc === def.desc)){
+        db[curKey].expenses.push({desc: def.desc, amount: 0, isDefault: true, isReserveWithdraw: def.isReserveWithdraw});
+      }
+    });
   }
-
-  // โหลดข้อมูลจาก Supabase
-  await loadDataFromSupabase(curKey);
-
-  defaultIncomes.forEach(def => {
-    if(!db[curKey].incomes.some(i => i.desc === def.desc)){
-      db[curKey].incomes.unshift({desc: def.desc, amount: 0, isDefault: true, isWaterLinked: def.isWaterLinked});
-    }
-  });
-  defaultExpenses.forEach(def => {
-    if(!db[curKey].expenses.some(e => e.desc === def.desc)){
-      db[curKey].expenses.push({desc: def.desc, amount: 0, isDefault: true, isReserveWithdraw: def.isReserveWithdraw});
-    }
-  });
 
   syncWaterRevenueToPattern1(curKey);
   renderTables(curKey, currentPrevBal);
@@ -689,20 +867,20 @@ function renderTables(curKey, prevBal){
 
 function updateData(curKey, type, idx, field, val){
   db[curKey][type][idx][field] = field === 'amount' ? (parseFloat(val) || 0) : val;
-  saveDataToSupabase(curKey);
   let m = parseInt(document.getElementById("selMonth").value);
   let y = parseInt(document.getElementById("selYear").value);
   let prevBal = getEnding(`${y}-${String(m).padStart(2, '0')}`);
   calculateTotals(curKey, prevBal);
+  scheduleCloudSave();
 }
 
 function removeItem(curKey, type, idx){
   db[curKey][type].splice(idx, 1);
-  saveDataToSupabase(curKey);
   let m = parseInt(document.getElementById("selMonth").value);
   let y = parseInt(document.getElementById("selYear").value);
   let prevBal = getEnding(`${y}-${String(m).padStart(2, '0')}`);
   renderTables(curKey, prevBal);
+  scheduleCloudSave();
 }
 
 function addIncome(){
@@ -711,10 +889,10 @@ function addIncome(){
   if(!desc){ alert("กรุณากรอกชื่อรายการรายรับ"); return; }
   let curKey = getCurrentKey();
   db[curKey].incomes.push({desc, amount, isDefault: false});
-  saveDataToSupabase(curKey);
   document.getElementById("newIncDesc").value = "";
   document.getElementById("newIncVal").value = "";
   changeMonth();
+  scheduleCloudSave();
 }
 
 function addExpense(){
@@ -723,10 +901,10 @@ function addExpense(){
   if(!desc){ alert("กรุณากรอกชื่อรายการรายจ่าย"); return; }
   let curKey = getCurrentKey();
   db[curKey].expenses.push({desc, amount, isDefault: false});
-  saveDataToSupabase(curKey);
   document.getElementById("newExpDesc").value = "";
   document.getElementById("newExpVal").value = "";
   changeMonth();
+  scheduleCloudSave();
 }
 
 function calculateTotals(curKey, prevBal){
@@ -738,6 +916,7 @@ function calculateTotals(curKey, prevBal){
   document.getElementById("totalIncome").textContent = "฿" + totalInc.toLocaleString('th-TH',{minimumFractionDigits:2});
   document.getElementById("totalExpense").textContent = "฿" + totalExp.toLocaleString('th-TH',{minimumFractionDigits:2});
   document.getElementById("endingBalance").textContent = "฿" + ending.toLocaleString('th-TH',{minimumFractionDigits:2});
+  scheduleCloudSave();
 }
 
 
@@ -849,11 +1028,13 @@ function addResItem(key){
   if(!reserveExpensesDb[key]) reserveExpensesDb[key] = [];
   
   reserveExpensesDb[key].push({desc, amount});
+  scheduleCloudSave();
   renderReserveManagement();
 }
 
 function removeResItem(key, idx){
   reserveExpensesDb[key].splice(idx, 1);
+  scheduleCloudSave();
   renderReserveManagement();
 }
 
@@ -943,7 +1124,7 @@ function getWaterKeyFromBase(){
   return `${nextY}-${String(nextM).padStart(2, '0')}`;
 }
 
-async function changeWaterMonth(){
+function changeWaterMonth(){
   let m = parseInt(document.getElementById("waterSelMonth").value);
   let y = parseInt(document.getElementById("waterSelYear").value);
   let baseNextM = m + 1;
@@ -962,8 +1143,6 @@ async function changeWaterMonth(){
 
   let wKey = `${baseNextY}-${String(baseNextM).padStart(2, '0')}`;
   
-  await loadWaterFromSupabase(wKey);
-
   if(!waterDb[wKey]){
     let pM = baseNextM - 1, pY = baseNextY;
     if(pM < 1){ pM = 12; pY -= 1; }
@@ -1039,6 +1218,7 @@ function renderWaterTable(){
   document.getElementById("waterTableBody").innerHTML = html || `<tr><td colspan="10" style="text-align:center;color:var(--muted)">ยังไม่มีข้อมูลมิเตอร์น้ำในเดือนนี้</td></tr>`;
   updateWaterSummary(records, rate);
   syncWaterRevenueToPattern1(wKey, totalPureWaterMoney);
+  scheduleCloudSave();
 }
 
 function onCellInput(idx, field, val){
@@ -1048,7 +1228,6 @@ function onCellInput(idx, field, val){
   } else {
     waterDb[wKey][idx][field] = parseFloat(val) || 0;
   }
-  saveWaterToSupabase(wKey);
 
   let r = waterDb[wKey][idx];
   let rate = parseFloat(document.getElementById("waterRate").value) || 0;
@@ -1071,6 +1250,7 @@ function onCellInput(idx, field, val){
     return sum + (u * rate);
   }, 0);
   syncWaterRevenueToPattern1(wKey, totalPureWaterMoney);
+  scheduleCloudSave();
 }
 
 function updateWaterSummary(records, rate){
@@ -1098,7 +1278,6 @@ function updateWaterSummary(records, rate){
 function removeWaterRec(idx){
   let wKey = getWaterKeyFromBase();
   waterDb[wKey].splice(idx, 1);
-  saveWaterToSupabase(wKey);
   renderWaterTable();
 }
 
@@ -1114,7 +1293,6 @@ function addHouseRecord(){
   waterDb[wKey].push({
     houseNo, prevMeter, currMeter, commonFee: 500, garbageFee: 0, otherName: "", otherAmt: 0
   });
-  saveWaterToSupabase(wKey);
 
   document.getElementById("addHouseNo").value = "";
   document.getElementById("addPrevMeter").value = currMeter;
@@ -1280,7 +1458,7 @@ function exportReportImage(){
   });
 }
 
-changeMonth();
+initializeSupabaseApp();
 </script>
 </body>
 </html>
