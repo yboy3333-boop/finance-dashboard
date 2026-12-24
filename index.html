@@ -454,6 +454,61 @@ button.danger{background:var(--danger);color:white;border-color:var(--danger);fo
 const monthNames = ["", "มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"];
 const dayNames = ["อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์"];
 
+/* SUPABASE SYNC FUNCTIONS */
+async function loadDataFromSupabase(curKey) {
+  try {
+    let { data, error } = await supabase
+      .from('monthly_accounts')
+      .select('data')
+      .eq('month_key', curKey)
+      .maybeSingle();
+    if (data && data.data) {
+      db[curKey] = data.data;
+    }
+  } catch(e) {
+    console.error("Load error:", e);
+  }
+}
+
+async function saveDataToSupabase(curKey) {
+  try {
+    await supabase
+      .from('monthly_accounts')
+      .upsert({
+        month_key: curKey,
+        data: db[curKey],
+        updated_at: new Date().toISOString()
+      }, { onConflict: 'month_key' });
+  } catch(e) {
+    console.error("Save error:", e);
+  }
+}
+
+async function loadWaterFromSupabase(wKey) {
+  try {
+    let { data, error } = await supabase
+      .from('monthly_accounts')
+      .select('data')
+      .eq('month_key', 'water_' + wKey)
+      .maybeSingle();
+    if (data && data.data) {
+      waterDb[wKey] = data.data;
+    }
+  } catch(e) {}
+}
+
+async function saveWaterToSupabase(wKey) {
+  try {
+    await supabase
+      .from('monthly_accounts')
+      .upsert({
+        month_key: 'water_' + wKey,
+        data: waterDb[wKey],
+        updated_at: new Date().toISOString()
+      }, { onConflict: 'month_key' });
+  } catch(e) {}
+}
+
 /* Desktop Clock & Theme Toggle */
 function updateClock(){
   let now = new Date();
@@ -462,7 +517,7 @@ function updateClock(){
   let m = monthNames[now.getMonth() + 1];
   let y = now.getFullYear() + 543;
   let timeStr = now.toTimeString().split(' ')[0];
-  document.getElementById("desktopClock", ).textContent = `วัน${dName} ที่ ${d} ${m} ${y} | 🕒 ${timeStr}`;
+  document.getElementById("desktopClock").textContent = `วัน${dName} ที่ ${d} ${m} ${y} | 🕒 ${timeStr}`;
 }
 setInterval(updateClock, 1000);
 updateClock();
@@ -558,7 +613,7 @@ function getEnding(targetKey){
 let currentPrevBal = 0;
 let currentMonthStr = "";
 
-function changeMonth(){
+async function changeMonth(){
   let m = parseInt(document.getElementById("selMonth").value);
   let y = parseInt(document.getElementById("selYear").value);
   let pKey = `${y}-${String(m).padStart(2, '0')}`;
@@ -578,18 +633,21 @@ function changeMonth(){
       incomes: JSON.parse(JSON.stringify(defaultIncomes)),
       expenses: JSON.parse(JSON.stringify(defaultExpenses))
     };
-  } else {
-    defaultIncomes.forEach(def => {
-      if(!db[curKey].incomes.some(i => i.desc === def.desc)){
-        db[curKey].incomes.unshift({desc: def.desc, amount: 0, isDefault: true, isWaterLinked: def.isWaterLinked});
-      }
-    });
-    defaultExpenses.forEach(def => {
-      if(!db[curKey].expenses.some(e => e.desc === def.desc)){
-        db[curKey].expenses.push({desc: def.desc, amount: 0, isDefault: true, isReserveWithdraw: def.isReserveWithdraw});
-      }
-    });
   }
+
+  // โหลดข้อมูลจาก Supabase
+  await loadDataFromSupabase(curKey);
+
+  defaultIncomes.forEach(def => {
+    if(!db[curKey].incomes.some(i => i.desc === def.desc)){
+      db[curKey].incomes.unshift({desc: def.desc, amount: 0, isDefault: true, isWaterLinked: def.isWaterLinked});
+    }
+  });
+  defaultExpenses.forEach(def => {
+    if(!db[curKey].expenses.some(e => e.desc === def.desc)){
+      db[curKey].expenses.push({desc: def.desc, amount: 0, isDefault: true, isReserveWithdraw: def.isReserveWithdraw});
+    }
+  });
 
   syncWaterRevenueToPattern1(curKey);
   renderTables(curKey, currentPrevBal);
@@ -631,6 +689,7 @@ function renderTables(curKey, prevBal){
 
 function updateData(curKey, type, idx, field, val){
   db[curKey][type][idx][field] = field === 'amount' ? (parseFloat(val) || 0) : val;
+  saveDataToSupabase(curKey);
   let m = parseInt(document.getElementById("selMonth").value);
   let y = parseInt(document.getElementById("selYear").value);
   let prevBal = getEnding(`${y}-${String(m).padStart(2, '0')}`);
@@ -639,6 +698,7 @@ function updateData(curKey, type, idx, field, val){
 
 function removeItem(curKey, type, idx){
   db[curKey][type].splice(idx, 1);
+  saveDataToSupabase(curKey);
   let m = parseInt(document.getElementById("selMonth").value);
   let y = parseInt(document.getElementById("selYear").value);
   let prevBal = getEnding(`${y}-${String(m).padStart(2, '0')}`);
@@ -651,6 +711,7 @@ function addIncome(){
   if(!desc){ alert("กรุณากรอกชื่อรายการรายรับ"); return; }
   let curKey = getCurrentKey();
   db[curKey].incomes.push({desc, amount, isDefault: false});
+  saveDataToSupabase(curKey);
   document.getElementById("newIncDesc").value = "";
   document.getElementById("newIncVal").value = "";
   changeMonth();
@@ -662,6 +723,7 @@ function addExpense(){
   if(!desc){ alert("กรุณากรอกชื่อรายการรายจ่าย"); return; }
   let curKey = getCurrentKey();
   db[curKey].expenses.push({desc, amount, isDefault: false});
+  saveDataToSupabase(curKey);
   document.getElementById("newExpDesc").value = "";
   document.getElementById("newExpVal").value = "";
   changeMonth();
@@ -881,7 +943,7 @@ function getWaterKeyFromBase(){
   return `${nextY}-${String(nextM).padStart(2, '0')}`;
 }
 
-function changeWaterMonth(){
+async function changeWaterMonth(){
   let m = parseInt(document.getElementById("waterSelMonth").value);
   let y = parseInt(document.getElementById("waterSelYear").value);
   let baseNextM = m + 1;
@@ -900,6 +962,8 @@ function changeWaterMonth(){
 
   let wKey = `${baseNextY}-${String(baseNextM).padStart(2, '0')}`;
   
+  await loadWaterFromSupabase(wKey);
+
   if(!waterDb[wKey]){
     let pM = baseNextM - 1, pY = baseNextY;
     if(pM < 1){ pM = 12; pY -= 1; }
@@ -984,6 +1048,7 @@ function onCellInput(idx, field, val){
   } else {
     waterDb[wKey][idx][field] = parseFloat(val) || 0;
   }
+  saveWaterToSupabase(wKey);
 
   let r = waterDb[wKey][idx];
   let rate = parseFloat(document.getElementById("waterRate").value) || 0;
@@ -1033,6 +1098,7 @@ function updateWaterSummary(records, rate){
 function removeWaterRec(idx){
   let wKey = getWaterKeyFromBase();
   waterDb[wKey].splice(idx, 1);
+  saveWaterToSupabase(wKey);
   renderWaterTable();
 }
 
@@ -1048,6 +1114,7 @@ function addHouseRecord(){
   waterDb[wKey].push({
     houseNo, prevMeter, currMeter, commonFee: 500, garbageFee: 0, otherName: "", otherAmt: 0
   });
+  saveWaterToSupabase(wKey);
 
   document.getElementById("addHouseNo").value = "";
   document.getElementById("addPrevMeter").value = currMeter;
