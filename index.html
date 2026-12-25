@@ -3,9 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>The Master House | Financial & Water Management System</title>
+<title>The Master House | Document Library Review</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 :root{
   --bg:#0f172a;--panel:#1e293b;--ink:#f8fafc;--muted:#94a3b8;--line:#334155;
@@ -24,10 +23,6 @@ header{display:flex;justify-content:space-between;align-items:center;background:
 
 .header-tools{display:flex;align-items:center;gap:15px;flex-wrap:wrap}
 .desktop-clock{font-size:13px;font-weight:bold;color:var(--primary);background:rgba(56,189,248,0.1);padding:6px 12px;border-radius:8px;border:1px solid var(--line)}
-.cloud-status{font-size:11px;color:var(--muted);padding:6px 9px;border:1px solid var(--line);border-radius:8px;max-width:230px}
-.cloud-status.ok{color:var(--success);border-color:var(--success)}
-.cloud-status.error{color:var(--danger);border-color:var(--danger)}
-.auth-help{font-size:12px;color:var(--muted);line-height:1.6;margin-top:10px}
 
 .nav-switch{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:15px}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:15px;margin-bottom:15px;box-shadow:0 2px 4px rgba(0,0,0,0.02)}
@@ -58,7 +53,29 @@ button.danger{background:var(--danger);color:white;border-color:var(--danger);fo
 .modal-body{padding:15px;overflow-y:auto;flex:1}
 .modal-footer{padding:12px 15px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
 
-@media(max-width:768px){.form-grid{grid-template-columns:1fr}}
+.payment-actions{display:flex;gap:4px;justify-content:center;flex-wrap:wrap}
+.payment-actions button{padding:5px 8px;font-size:11px}
+.payment-status-paid{display:inline-block;padding:5px 9px;border-radius:6px;background:rgba(52,211,153,0.15);color:var(--success);font-weight:bold;font-size:12px}
+.payment-status-unpaid{display:inline-block;padding:5px 9px;border-radius:6px;background:rgba(248,113,113,0.15);color:var(--danger);font-weight:bold;font-size:12px}
+#waterTableFoot td{font-weight:bold;background:rgba(56,189,248,0.10);border-top:2px solid var(--primary)}
+.arrears-month-row{display:grid;grid-template-columns:1.2fr 1fr auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+@media(max-width:768px){.form-grid{grid-template-columns:1fr}.arrears-month-row{grid-template-columns:1fr auto}.arrears-month-row .arrears-payment-action{grid-column:1 / -1}}
+.doc-library-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
+.doc-library-card{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:rgba(255,255,255,.025);display:flex;flex-direction:column;min-width:0}
+.doc-library-thumb{height:132px;background:rgba(56,189,248,.08);display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative}
+.doc-library-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.doc-library-thumb .doc-library-fallback{display:none;align-items:center;justify-content:center;flex-direction:column;gap:5px;color:var(--muted);font-size:12px;text-align:center;padding:10px}
+.doc-library-card-body{padding:10px;display:flex;flex-direction:column;gap:7px;flex:1}
+.doc-library-title{font-size:13px;font-weight:bold;overflow-wrap:anywhere}
+.doc-library-meta{font-size:11px;color:var(--muted);line-height:1.55}
+.doc-library-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto}
+.doc-library-actions button,.doc-library-actions a{font-size:11px;padding:6px 8px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.doc-library-month{margin:18px 0 9px;color:var(--primary);font-size:14px;border-bottom:1px solid var(--line);padding-bottom:7px}
+.doc-library-empty{padding:26px 15px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:10px}
+#documentPreviewFrame{width:100%;height:72vh;min-height:360px;border:0;background:#fff;border-radius:6px}
+.doc-form-note{font-size:11px;color:var(--muted);line-height:1.6;margin-top:5px}
+@media(max-width:600px){.doc-library-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.doc-library-thumb{height:110px}#documentPreviewFrame{height:65vh;min-height:300px}}
+
 </style>
 </head>
 <body>
@@ -67,11 +84,9 @@ button.danger{background:var(--danger);color:white;border-color:var(--danger);fo
   <header>
     <div class="brand">
       <h1>The Master House (หมู่บ้านเดอะมาสเตอร์เฮ้าส์)</h1>
-      <p>ระบบบัญชีและจัดการค่าน้ำประปาหมู่บ้าน</p>
+      <p>ระบบบัญชีและบริหารค่าใช้จ่ายหมู่บ้าน</p>
     </div>
     <div class="header-tools">
-      <span id="cloudStatus" class="cloud-status">กำลังตรวจสอบ Cloud...</span>
-      <button type="button" id="cloudSignOutBtn" onclick="handleSupabaseLogout()" style="display:none">ออกจากระบบ</button>
       <div id="desktopClock" class="desktop-clock">--:--:--</div>
       <button type="button" id="themeToggleBtn" onclick="toggleTheme()">🌙 โหมดกลางคืน</button>
     </div>
@@ -79,8 +94,10 @@ button.danger{background:var(--danger);color:white;border-color:var(--danger);fo
 
   <div class="nav-switch">
     <button id="btnView1" class="primary" onclick="switchView(1)">📊 หน้าบัญชีหลักประจำเดือน</button>
-    <button id="btnView2" onclick="switchView(2)">💧 ระบบจัดการค่าน้ำประปาหมู่บ้าน</button>
+    <button id="btnView2" onclick="switchView(2)">💧 บริหารค่าใช้จ่ายหมู่บ้าน</button>
     <button id="btnView3" onclick="switchView(3)">💰 กระเป๋าเงินสำรอง</button>
+    <button id="btnView4" onclick="switchView(4)">📋 รายการลูกบ้านค้างชำระ</button>
+    <button id="btnView5" onclick="switchView(5)">📚 คลังภาพและเอกสาร</button>
   </div>
 
   <!---------------------------------------------------------------- -->
@@ -97,7 +114,7 @@ button.danger{background:var(--danger);color:white;border-color:var(--danger);fo
       <div class="form-grid">
         <div>
           <label>เลือกเดือน (ของเดือนที่แล้ว)</label>
-          <select id="selMonth" onchange="changeMonth()">
+          <select id="selMonth" onchange="handleAccountPeriodChange()">
             <option value="1">มกราคม</option><option value="2">กุมภาพันธ์</option><option value="3">มีนาคม</option>
             <option value="4">เมษายน</option><option value="5">พฤษภาคม</option><option value="6">มิถุนายน</option>
             <option value="7">กรกฎาคม</option><option value="8">สิงหาคม</option><option value="9">กันยายน</option>
@@ -106,7 +123,7 @@ button.danger{background:var(--danger);color:white;border-color:var(--danger);fo
         </div>
         <div>
           <label>เลือกปี พ.ศ.</label>
-          <select id="selYear" onchange="changeMonth()">
+          <select id="selYear" onchange="handleAccountPeriodChange()">
             <option value="2569" selected>2569</option>
             <option value="2570">2570</option>
             <option value="2571">2571</option>
@@ -198,13 +215,14 @@ button.danger{background:var(--danger);color:white;border-color:var(--danger);fo
   <div id="view2Container" style="display:none;">
     <div class="panel">
       <h2>
-        <span>💧 ระบบจัดการค่าน้ำประปาหมู่บ้าน</span>
+        <span>💧 ระบบบริหารค่าใช้จ่ายหมู่บ้าน</span>
         <span style="font-size:12px;color:var(--muted)" id="waterHeaderDateLabel">ประจำเดือน ธันวาคม 2569</span>
       </h2>
+      <p style="font-size:12px;color:var(--muted);margin-top:-7px;">ค่าน้ำประปา · ค่าส่วนกลาง · ค่าขยะ · ค่าใช้จ่ายอื่น</p>
       <div class="form-grid" style="grid-template-columns: 1fr 1fr 1fr; margin-top:10px;">
         <div>
           <label>เลือกเดือน (ฐานข้อมูล)</label>
-          <select id="waterSelMonth" onchange="changeWaterMonth()">
+          <select id="waterSelMonth" onchange="handleWaterPeriodChange()">
             <option value="1">มกราคม</option><option value="2">กุมภาพันธ์</option><option value="3">มีนาคม</option>
             <option value="4">เมษายน</option><option value="5">พฤษภาคม</option><option value="6">มิถุนายน</option>
             <option value="7">กรกฎาคม</option><option value="8">สิงหาคม</option><option value="9">กันยายน</option>
@@ -213,7 +231,7 @@ button.danger{background:var(--danger);color:white;border-color:var(--danger);fo
         </div>
         <div>
           <label>เลือกปี พ.ศ.</label>
-          <select id="waterSelYear" onchange="changeWaterMonth()">
+          <select id="waterSelYear" onchange="handleWaterPeriodChange()">
             <option value="2569" selected>2569</option>
             <option value="2570">2570</option>
             <option value="2571">2571</option>
@@ -259,15 +277,16 @@ button.danger{background:var(--danger);color:white;border-color:var(--danger);fo
               <th class="num" style="width:90px">ค่าขยะ (฿)</th>
               <th style="width:180px">อื่นๆ (ระบุชื่อและจำนวนเงิน)</th>
               <th class="num" style="width:100px">รวมสุทธิ (฿)</th>
+              <th style="width:180px;text-align:center">สถานะชำระ</th>
               <th style="width:60px;text-align:center">ลบ</th>
             </tr>
           </thead>
           <tbody id="waterTableBody"></tbody>
+          <tfoot id="waterTableFoot"></tfoot>
         </table>
       </div>
-      <div class="summary-box" style="margin-top:15px;">
-        <span id="totalWaterUnits">รวมยูนิตทั้งหมด: 0 ยูนิต | ยอดค่าน้ำรวม (ลิงก์ไปหน้าหลัก): ฿0.00</span>
-        <span id="totalGrandSum" style="color:var(--success);font-size:16px;">รวมยอดรับทั้งสิ้น: ฿0.00</span>
+      <div class="summary-box" style="margin-top:10px;padding:9px 12px;font-size:13px;">
+        <span id="totalWaterUsageSummary">ปริมาณน้ำใช้รวม 0 ยูนิต คิดเป็นเงิน ฿0.00</span>
       </div>
     </div>
   </div>
@@ -284,6 +303,38 @@ button.danger{background:var(--danger);color:white;border-color:var(--danger);fo
 
     <!-- แสดงเฉพาะเดือนที่มีการเบิกเงินสำรองจริง -->
     <div id="reserveListContainer"></div>
+  </div>
+
+  <!---------------------------------------------------------------- -->
+  <!-- VIEW 4: รายการลูกบ้านค้างชำระ -->
+  <!---------------------------------------------------------------- -->
+  <div id="view4Container" style="display:none;">
+    <div class="panel">
+      <h2>
+        <span>📋 รายการลูกบ้านค้างชำระ</span>
+        <span id="arrearsReceiptMonthLabel" style="font-size:12px;color:var(--muted);"></span>
+      </h2>
+      <p style="font-size:12px;color:var(--muted);margin-top:-7px;">แสดงยอดค้างแยกตามบ้านและเดือนที่ค้าง เมื่อได้รับสลิปจาก LINE ให้กดรับทราบชำระในรายการของเดือนนั้น</p>
+      <div id="arrearsSummaryBar" class="summary-box red" style="margin-top:8px;">
+        <span>ยอดค้างสะสมทั้งหมด</span>
+        <span>฿0.00</span>
+      </div>
+    </div>
+    <div id="arrearsListContainer"></div>
+  </div>
+
+  <!---------------------------------------------------------------- -->
+  <!-- VIEW 5: คลังภาพและเอกสาร (ดึงรายการจากหลักฐานในกระเป๋าเงินสำรอง) -->
+  <!---------------------------------------------------------------- -->
+  <div id="view5Container" style="display:none;">
+    <div class="panel">
+      <h2><span>📚 คลังภาพและเอกสาร</span><span id="documentLibraryCount" style="font-size:12px;color:var(--muted);">0 ไฟล์</span></h2>
+      <p style="font-size:12px;color:var(--muted);margin-top:-7px;line-height:1.7;">
+        คลังนี้รวบรวมลิงก์หลักฐานที่แนบไว้กับรายการใช้จ่ายในกระเป๋าเงินสำรอง ไม่ได้อัปโหลดไฟล์ซ้ำ ไฟล์จริงยังเก็บอยู่ใน Google Drive
+      </p>
+      <p class="doc-form-note">ไฟล์ใน Google Drive ควรกำหนดสิทธิ์ Restricted และแชร์ให้บัญชี Google ของผู้ดูแลที่ต้องเปิดดูเท่านั้น รูปย่ออาจไม่แสดงหากบัญชีที่เปิดระบบไม่มีสิทธิ์เข้าถึงไฟล์</p>
+    </div>
+    <div id="documentLibraryContainer"></div>
   </div>
 
 </div>
@@ -450,245 +501,102 @@ button.danger{background:var(--danger);color:white;border-color:var(--danger);fo
   </div>
 </div>
 
-
-<!-- Supabase Login: protects the village financial data -->
-<div class="modal-overlay" id="cloudLoginModal" style="display:none;z-index:10000">
-  <div class="modal-box" style="max-width:420px">
+<!---------------------------------------------------------------- -->
+<!-- MODAL: รายงานรายละเอียดหนี้ค้างชำระรายบ้าน -->
+<!---------------------------------------------------------------- -->
+<div class="modal-overlay" id="arrearsHouseReportModal">
+  <div class="modal-box">
     <div class="modal-header">
-      <h3 style="color:var(--primary);margin:0">เข้าสู่ระบบ The Master House</h3>
+      <h3 style="color:var(--danger)">📋 รายละเอียดลูกบ้านค้างชำระ</h3>
+      <button class="danger" style="padding:4px 8px;font-size:11px" onclick="closeArrearsHouseReportModal()">ปิด</button>
     </div>
-    <form onsubmit="handleSupabaseLogin(event)">
-      <div class="modal-body">
-        <p style="font-size:13px;color:var(--muted);margin-top:0">กรุณาเข้าสู่ระบบเพื่อเปิดดูและบันทึกข้อมูลบัญชีหมู่บ้าน</p>
-        <label for="cloudLoginEmail">อีเมล</label>
-        <input type="email" id="cloudLoginEmail" autocomplete="username" required placeholder="อีเมลที่ได้รับอนุญาต" style="margin-bottom:12px">
-        <label for="cloudLoginPassword">รหัสผ่าน</label>
-        <input type="password" id="cloudLoginPassword" autocomplete="current-password" required placeholder="รหัสผ่าน" style="margin-bottom:8px">
-        <p id="cloudLoginError" style="display:none;color:var(--danger);font-size:12px;margin:8px 0 0"></p>
-        <p class="auth-help">บัญชีผู้ใช้ต้องถูกสร้างไว้ใน Supabase Auth โดยผู้ดูแลระบบก่อน หน้านี้ไม่มีปุ่มสมัครสมาชิก เพื่อไม่ให้บุคคลทั่วไปสร้างบัญชีเข้าถึงข้อมูลได้</p>
+    <div class="modal-body">
+      <div id="captureArrearsHouseArea" style="background:#1e293b;border:2px solid #f87171;border-radius:10px;padding:25px;color:#f8fafc;font-family:Arial,sans-serif;">
+        <div style="text-align:center;border-bottom:2px solid #f87171;padding-bottom:12px;margin-bottom:15px;">
+          <h2 style="margin:0;color:#f87171;font-size:20px;">หมู่บ้านเดอะมาสเตอร์เฮ้าส์</h2>
+          <p id="arrearsReportHouseTitle" style="margin:6px 0 0;font-size:14px;color:#cbd5e1;">รายละเอียดค้างชำระ บ้านเลขที่ -</p>
+        </div>
+        <div id="arrearsReportMonthRows" style="font-size:13px;"></div>
+        <div style="display:flex;justify-content:space-between;padding:14px 15px;border:2px solid #f87171;border-radius:8px;margin-top:18px;font-weight:bold;color:#f87171;font-size:16px;">
+          <span>ยอดค้างสะสมทั้งหมด</span>
+          <span id="arrearsReportGrandTotal" style="font-size:20px;">฿0.00</span>
+        </div>
+        <p style="text-align:center;font-size:11px;color:#cbd5e1;margin-top:15px;">รายงานสรุปยอดค้างชำระ แยกตามเดือน</p>
       </div>
-      <div class="modal-footer" style="justify-content:flex-end">
-        <button type="submit" id="cloudLoginSubmit" class="primary">เข้าสู่ระบบและโหลดข้อมูล</button>
+    </div>
+    <div class="modal-footer">
+      <button class="success" onclick="exportArrearsHouseImage()" style="font-weight:bold;font-size:14px;padding:10px 20px;">📸 บันทึกภาพสรุปหนี้</button>
+      <button class="primary" onclick="closeArrearsHouseReportModal()">ปิดหน้าต่าง</button>
+    </div>
+  </div>
+</div>
+
+
+<!---------------------------------------------------------------- -->
+<!-- MODAL: เพิ่ม/จัดการหลักฐาน Google Drive ของรายการเงินสำรอง -->
+<!---------------------------------------------------------------- -->
+<div class="modal-overlay" id="reserveAttachmentModal">
+  <div class="modal-box" style="max-width:620px;">
+    <div class="modal-header">
+      <h3 style="color:var(--primary);margin:0;">📎 แนบหลักฐาน Google Drive</h3>
+      <button class="danger" type="button" style="padding:4px 8px;font-size:11px" onclick="closeReserveAttachmentModal()">ปิด</button>
+    </div>
+    <div class="modal-body">
+      <div style="padding:10px;border:1px solid var(--line);border-radius:8px;margin-bottom:12px;">
+        <div id="attachmentExpenseTitle" style="font-weight:bold;"></div>
+        <div id="attachmentMonthTitle" style="font-size:11px;color:var(--muted);margin-top:4px;"></div>
       </div>
-    </form>
+      <label for="attachmentTitle">ชื่อหลักฐาน</label>
+      <input id="attachmentTitle" type="text" maxlength="120" placeholder="เช่น ใบเสร็จซื้อหลอดไฟ / สลิปโอนเงิน">
+      <div style="margin-top:10px;">
+        <label for="attachmentType">ประเภทไฟล์</label>
+        <select id="attachmentType">
+          <option value="image">รูปภาพ</option>
+          <option value="pdf">PDF / ใบเสร็จ / สลิป</option>
+          <option value="document">เอกสารอื่นๆ</option>
+        </select>
+      </div>
+      <div style="margin-top:10px;">
+        <label for="attachmentDriveUrl">ลิงก์ Google Drive</label>
+        <input id="attachmentDriveUrl" type="url" placeholder="วางลิงก์ที่คัดลอกจาก Google Drive">
+        <p class="doc-form-note">ให้คัดลอกลิงก์ของไฟล์จาก Google Drive โดยตรง ระบบจะบันทึกเฉพาะชื่อ ประเภท และลิงก์ ไม่เก็บตัวไฟล์ไว้ในฐานข้อมูลนี้</p>
+      </div>
+      <div style="margin-top:10px;">
+        <label for="attachmentNote">หมายเหตุ (ไม่บังคับ)</label>
+        <input id="attachmentNote" type="text" maxlength="200" placeholder="เช่น ซื้อวันที่ 20 ธ.ค. 2569">
+      </div>
+      <div id="attachmentExistingList" style="margin-top:16px;"></div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="primary" onclick="saveReserveAttachment()">บันทึกลิงก์หลักฐาน</button>
+      <button type="button" onclick="closeReserveAttachmentModal()">ปิด</button>
+    </div>
+  </div>
+</div>
+
+<!---------------------------------------------------------------- -->
+<!-- MODAL: แสดงตัวอย่างไฟล์จาก Google Drive -->
+<!---------------------------------------------------------------- -->
+<div class="modal-overlay" id="documentPreviewModal">
+  <div class="modal-box" style="max-width:1000px;">
+    <div class="modal-header">
+      <h3 id="documentPreviewTitle" style="color:var(--primary);margin:0;">ตัวอย่างเอกสาร</h3>
+      <button class="danger" type="button" style="padding:4px 8px;font-size:11px" onclick="closeDocumentPreview()">ปิด</button>
+    </div>
+    <div class="modal-body" style="padding:10px;">
+      <iframe id="documentPreviewFrame" title="ตัวอย่างไฟล์ Google Drive" src="about:blank" allow="autoplay"></iframe>
+      <p class="doc-form-note">หากตัวอย่างไม่แสดง ให้ตรวจว่าบัญชี Google ที่เปิดหน้านี้ได้รับสิทธิ์ดูไฟล์ แล้วกดปุ่มเปิดใน Google Drive</p>
+    </div>
+    <div class="modal-footer">
+      <a id="documentPreviewOpenLink" href="#" target="_blank" rel="noopener noreferrer" style="font-size:12px;color:var(--primary);">เปิดใน Google Drive ↗</a>
+      <button type="button" onclick="closeDocumentPreview()">ปิด</button>
+    </div>
   </div>
 </div>
 
 <script>
 const monthNames = ["", "มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"];
 const dayNames = ["อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์"];
-/* ================================================================= */
-/* SUPABASE CLOUD CONNECTION                                         */
-/* ================================================================= */
-// ค่าการเชื่อมต่อจาก Supabase Dashboard (ใช้ Publishable Key เท่านั้น)
-const SUPABASE_URL = "https://kvirkgpilwmmxpklimhv.supabase.co";
-const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_JyqfeNC05khJoQY5239h9g_8V8IyjSr";
-const SUPABASE_TABLE = "master_house_state";
-const supabaseClient = (window.supabase && window.supabase.createClient)
-  ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY)
-  : null;
-
-let activeCloudUser = null;
-let cloudReady = false;
-let cloudSaveTimer = null;
-let cloudSaveQueue = Promise.resolve();
-let appStartInProgress = false;
-
-function setCloudStatus(message, state = "info") {
-  const el = document.getElementById("cloudStatus");
-  if (!el) return;
-  el.textContent = message;
-  el.className = "cloud-status" + (state === "ok" ? " ok" : state === "error" ? " error" : "");
-}
-
-function showCloudLogin(message = "") {
-  const modal = document.getElementById("cloudLoginModal");
-  const errorEl = document.getElementById("cloudLoginError");
-  if (modal) modal.style.display = "flex";
-  if (errorEl) {
-    errorEl.textContent = message;
-    errorEl.style.whiteSpace = "pre-wrap";
-    errorEl.style.overflowWrap = "anywhere";
-    errorEl.style.display = message ? "block" : "none";
-  }
-}
-
-function describeSupabaseError(error) {
-  const code = error && error.code ? String(error.code) : "ไม่มีรหัสข้อผิดพลาด";
-  const message = error && error.message ? String(error.message) : String(error || "ไม่ทราบสาเหตุ");
-  const details = error && error.details ? String(error.details) : "";
-  const hint = error && error.hint ? String(error.hint) : "";
-  let nextStep = "ตรวจสอบรายละเอียดด้านล่างใน Supabase Dashboard และตรวจสอบว่าได้รันไฟล์ SQL Setup ในโปรเจกต์เดียวกับ URL ใน index.html แล้ว";
-
-  if (code === "PGRST205" || /could not find the table|table .* not found|relation .* does not exist/i.test(message)) {
-    nextStep = "ไม่พบตาราง public.master_house_state หรือ API ยังไม่อัปเดต: เปิด Supabase > SQL Editor แล้วรันไฟล์ The_Master_House_Supabase_Setup.sql จากนั้นรอสักครู่แล้วลองเข้าสู่ระบบใหม่";
-  } else if (code === "42501" || /permission denied|row-level security|violates row-level security/i.test(message)) {
-    nextStep = "สิทธิ์ตารางหรือ RLS ไม่อนุญาต: เปิด Supabase > SQL Editor แล้วรันไฟล์ The_Master_House_Supabase_Setup.sql อีกครั้งด้วยบัญชีเจ้าของโปรเจกต์";
-  }
-
-  return "เข้าสู่ระบบสำเร็จ แต่โหลด/สร้างข้อมูลในฐานข้อมูลไม่สำเร็จ\n\nสาเหตุที่ระบบได้รับ: " + message +
-    "\nรหัสข้อผิดพลาด: " + code +
-    (details ? "\nรายละเอียดเพิ่มเติม: " + details : "") +
-    (hint ? "\nคำแนะนำจาก Supabase: " + hint : "") +
-    "\n\nวิธีตรวจสอบ: " + nextStep;
-}
-
-async function saveAppDataToCloud() {
-  if (!supabaseClient || !activeCloudUser) throw new Error("ยังไม่ได้เข้าสู่ระบบ Supabase");
-
-  const payload = JSON.parse(JSON.stringify({
-    db: db,
-    reserveExpensesDb: reserveExpensesDb,
-    waterDb: waterDb,
-    waterRate: Number(document.getElementById("waterRate")?.value || 6)
-  }));
-
-  setCloudStatus("กำลังบันทึกข้อมูล...", "info");
-  const { error } = await supabaseClient
-    .from(SUPABASE_TABLE)
-    .upsert({
-      id: "main",
-      payload: payload,
-      updated_at: new Date().toISOString()
-    }, { onConflict: "id" });
-
-  if (error) throw error;
-  const savedAt = new Date().toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-  setCloudStatus(`Cloud พร้อมใช้งาน · บันทึก ${savedAt}`, "ok");
-}
-
-function scheduleCloudSave() {
-  if (!cloudReady || !activeCloudUser || !supabaseClient) return;
-  setCloudStatus("มีข้อมูลรอบันทึก...", "info");
-  if (cloudSaveTimer) clearTimeout(cloudSaveTimer);
-  cloudSaveTimer = setTimeout(() => {
-    cloudSaveQueue = cloudSaveQueue
-      .catch(() => {})
-      .then(() => saveAppDataToCloud())
-      .catch(error => {
-        console.error("Supabase save error:", error);
-        setCloudStatus("บันทึก Cloud ไม่สำเร็จ · ตรวจสอบการเชื่อมต่อ", "error");
-      });
-  }, 800);
-}
-
-async function loadAppDataFromCloud() {
-  const { data, error } = await supabaseClient
-    .from(SUPABASE_TABLE)
-    .select("payload")
-    .eq("id", "main")
-    .maybeSingle();
-
-  if (error) throw error;
-
-  if (data && data.payload) {
-    const saved = data.payload;
-    if (saved.db && typeof saved.db === "object") db = saved.db;
-    if (saved.reserveExpensesDb && typeof saved.reserveExpensesDb === "object") reserveExpensesDb = saved.reserveExpensesDb;
-    if (saved.waterDb && typeof saved.waterDb === "object") waterDb = saved.waterDb;
-    if (saved.waterRate !== undefined && document.getElementById("waterRate")) {
-      document.getElementById("waterRate").value = saved.waterRate;
-    }
-    setCloudStatus("โหลดข้อมูลจาก Cloud สำเร็จ", "ok");
-  } else {
-    // First login: create the initial cloud record from the supplied starter data.
-    await saveAppDataToCloud();
-  }
-}
-
-async function startAppForUser(user) {
-  if (appStartInProgress) return;
-  appStartInProgress = true;
-  activeCloudUser = user;
-  cloudReady = false;
-  const modal = document.getElementById("cloudLoginModal");
-  if (modal) modal.style.display = "none";
-  const signOutBtn = document.getElementById("cloudSignOutBtn");
-  if (signOutBtn) signOutBtn.style.display = "inline-block";
-  setCloudStatus("กำลังโหลดข้อมูลจาก Cloud...", "info");
-
-  try {
-    await loadAppDataFromCloud();
-    cloudReady = true;
-    changeMonth();
-    setCloudStatus(`เชื่อมต่อแล้ว · ${user.email || "ผู้ใช้งาน"}`, "ok");
-    // บันทึกการตั้งต้น/รายการหลักที่ระบบเติมให้ในครั้งแรกหลังโหลดข้อมูลสำเร็จ
-    scheduleCloudSave();
-  } catch (error) {
-    console.error("Supabase load error:", error);
-    cloudReady = false;
-    setCloudStatus("เชื่อมต่อฐานข้อมูลไม่สำเร็จ", "error");
-    showCloudLogin(describeSupabaseError(error));
-    if (signOutBtn) signOutBtn.style.display = "none";
-    activeCloudUser = null;
-    try { await supabaseClient.auth.signOut(); } catch (signOutError) { console.warn(signOutError); }
-  } finally {
-    appStartInProgress = false;
-  }
-}
-
-async function initializeSupabaseApp() {
-  if (!supabaseClient) {
-    setCloudStatus("โหลด Supabase Library ไม่สำเร็จ", "error");
-    showCloudLogin("ไม่สามารถโหลด Supabase Client จาก CDN ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วรีเฟรชหน้าเว็บ");
-    return;
-  }
-
-  setCloudStatus("กำลังตรวจสอบบัญชีผู้ใช้...", "info");
-  const { data, error } = await supabaseClient.auth.getSession();
-  if (error) {
-    setCloudStatus("ตรวจสอบบัญชีไม่สำเร็จ", "error");
-    showCloudLogin(error.message);
-    return;
-  }
-
-  if (data.session && data.session.user) {
-    await startAppForUser(data.session.user);
-  } else {
-    setCloudStatus("ยังไม่ได้เข้าสู่ระบบ Cloud", "info");
-    showCloudLogin();
-  }
-}
-
-async function handleSupabaseLogin(event) {
-  event.preventDefault();
-  if (!supabaseClient) return;
-
-  const email = document.getElementById("cloudLoginEmail").value.trim();
-  const password = document.getElementById("cloudLoginPassword").value;
-  const submitBtn = document.getElementById("cloudLoginSubmit");
-  const errorEl = document.getElementById("cloudLoginError");
-  submitBtn.disabled = true;
-  submitBtn.textContent = "กำลังเข้าสู่ระบบ...";
-  errorEl.style.display = "none";
-
-  const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
-  submitBtn.disabled = false;
-  submitBtn.textContent = "เข้าสู่ระบบและโหลดข้อมูล";
-
-  if (error) {
-    errorEl.textContent = "เข้าสู่ระบบไม่สำเร็จ: " + error.message;
-    errorEl.style.display = "block";
-    return;
-  }
-
-  await startAppForUser(data.user);
-}
-
-async function handleSupabaseLogout() {
-  if (!supabaseClient) return;
-  if (cloudSaveTimer) {
-    clearTimeout(cloudSaveTimer);
-    cloudSaveTimer = null;
-    await cloudSaveQueue.catch(() => {});
-    if (cloudReady && activeCloudUser) {
-      try { await saveAppDataToCloud(); } catch (error) { console.error(error); }
-    }
-  }
-  await supabaseClient.auth.signOut();
-  window.location.reload();
-}
-
 
 /* Desktop Clock & Theme Toggle */
 function updateClock(){
@@ -723,17 +631,44 @@ const standardHouses = [
   "61", "62", "63", "64", "65", "67", "68", "69", "71", "73", "74", "75", "78", "79", "80", "89"
 ];
 
+// Keep house records in natural house-number order whenever the water table is rendered.
+// "Office" remains first; numeric house numbers sort numerically (1, 2, ... 9, 10, 11).
+const houseNumberCollator = new Intl.Collator('th', { numeric: true, sensitivity: 'base' });
+
+function compareHouseNumbers(a, b){
+  const houseA = String(a ?? '').trim();
+  const houseB = String(b ?? '').trim();
+  const isOfficeA = houseA.toLowerCase() === 'office';
+  const isOfficeB = houseB.toLowerCase() === 'office';
+
+  if(isOfficeA && !isOfficeB) return -1;
+  if(!isOfficeA && isOfficeB) return 1;
+  return houseNumberCollator.compare(houseA, houseB);
+}
+
+function sortWaterRecordsByHouseNo(records){
+  if(!Array.isArray(records)) return [];
+  records.sort((a, b) => compareHouseNumbers(a && a.houseNo, b && b.houseNo));
+  return records;
+}
+
 function switchView(v){
   document.getElementById("view1Container").style.display = (v === 1) ? "block" : "none";
   document.getElementById("view2Container").style.display = (v === 2) ? "block" : "none";
   document.getElementById("view3Container").style.display = (v === 3) ? "block" : "none";
+  document.getElementById("view4Container").style.display = (v === 4) ? "block" : "none";
+  document.getElementById("view5Container").style.display = (v === 5) ? "block" : "none";
 
   document.getElementById("btnView1").className = (v === 1) ? "primary" : "";
   document.getElementById("btnView2").className = (v === 2) ? "primary" : "";
   document.getElementById("btnView3").className = (v === 3) ? "primary" : "";
+  document.getElementById("btnView4").className = (v === 4) ? "primary" : "";
+  document.getElementById("btnView5").className = (v === 5) ? "primary" : "";
 
   if(v === 2) changeWaterMonth();
   if(v === 3) renderReserveManagement();
+  if(v === 4) renderArrearsManagement();
+  if(v === 5) renderDocumentLibrary();
 }
 
 /* ================================================================= */
@@ -769,6 +704,52 @@ function getCurrentKey(){
   let nextY = y;
   if(nextM > 12){ nextM = 1; nextY += 1; }
   return `${nextY}-${String(nextM).padStart(2, '0')}`;
+}
+
+// Both screens use the same base month/year selection.
+// Their displayed working month is the following calendar month.
+let isSyncingPeriodSelectors = false;
+
+function syncPeriodSelectors(source){
+  if(isSyncingPeriodSelectors) return;
+  isSyncingPeriodSelectors = true;
+  try {
+    let sourceMonthId = source === "water" ? "waterSelMonth" : "selMonth";
+    let sourceYearId = source === "water" ? "waterSelYear" : "selYear";
+    let targetMonthId = source === "water" ? "selMonth" : "waterSelMonth";
+    let targetYearId = source === "water" ? "selYear" : "waterSelYear";
+
+    document.getElementById(targetMonthId).value = document.getElementById(sourceMonthId).value;
+    document.getElementById(targetYearId).value = document.getElementById(sourceYearId).value;
+  } finally {
+    isSyncingPeriodSelectors = false;
+  }
+}
+
+function getSelectedAccountingMonthKey(){
+  // Canonical month for cash receipts: the month displayed by the main account.
+  return getCurrentKey();
+}
+
+function handleAccountPeriodChange(){
+  syncPeriodSelectors("account");
+  changeMonth();
+  if(document.getElementById("view2Container").style.display !== "none"){
+    changeWaterMonth();
+  }
+  if(document.getElementById("view4Container").style.display !== "none"){
+    renderArrearsManagement();
+  }
+}
+
+function handleWaterPeriodChange(){
+  syncPeriodSelectors("water");
+  changeWaterMonth();
+  // Refresh the account view using the same selected accounting month.
+  changeMonth();
+  if(document.getElementById("view4Container").style.display !== "none"){
+    renderArrearsManagement();
+  }
 }
 
 function getPrecedingMonthKey(curKey){
@@ -838,6 +819,7 @@ function renderTables(curKey, prevBal){
     let amtInput = item.isWaterLinked 
       ? `<input type="number" value="${item.amount}" step="0.01" readonly style="background:rgba(56,189,248,0.1);color:var(--primary);font-weight:bold;">`
       : `<input type="number" value="${item.amount}" step="0.01" oninput="updateData('${curKey}', 'incomes', ${idx}, 'amount', this.value)">`;
+    let waterProgressNote = item.isWaterLinked ? getPaymentStatusProgressNote(curKey) : "";
     
     let actionBtn = item.isDefault 
       ? `<span style="color:var(--muted);font-size:11px">${item.isWaterLinked ? 'ลิงก์ค่าน้ำอัตโนมัติ' : 'รายการหลัก'}</span>` 
@@ -845,7 +827,7 @@ function renderTables(curKey, prevBal){
 
     return `<tr class="${item.isDefault ? 'default-row' : ''}">
       <td><input type="text" value="${item.desc}" ${item.isDefault ? 'readonly' : ''} onchange="updateData('${curKey}', 'incomes', ${idx}, 'desc', this.value)"></td>
-      <td class="num">${amtInput}</td>
+      <td class="num">${amtInput}${waterProgressNote}</td>
       <td style="text-align:center">${actionBtn}</td>
     </tr>`;
   }).join('');
@@ -871,7 +853,6 @@ function updateData(curKey, type, idx, field, val){
   let y = parseInt(document.getElementById("selYear").value);
   let prevBal = getEnding(`${y}-${String(m).padStart(2, '0')}`);
   calculateTotals(curKey, prevBal);
-  scheduleCloudSave();
 }
 
 function removeItem(curKey, type, idx){
@@ -880,7 +861,6 @@ function removeItem(curKey, type, idx){
   let y = parseInt(document.getElementById("selYear").value);
   let prevBal = getEnding(`${y}-${String(m).padStart(2, '0')}`);
   renderTables(curKey, prevBal);
-  scheduleCloudSave();
 }
 
 function addIncome(){
@@ -892,7 +872,6 @@ function addIncome(){
   document.getElementById("newIncDesc").value = "";
   document.getElementById("newIncVal").value = "";
   changeMonth();
-  scheduleCloudSave();
 }
 
 function addExpense(){
@@ -904,7 +883,6 @@ function addExpense(){
   document.getElementById("newExpDesc").value = "";
   document.getElementById("newExpVal").value = "";
   changeMonth();
-  scheduleCloudSave();
 }
 
 function calculateTotals(curKey, prevBal){
@@ -916,7 +894,6 @@ function calculateTotals(curKey, prevBal){
   document.getElementById("totalIncome").textContent = "฿" + totalInc.toLocaleString('th-TH',{minimumFractionDigits:2});
   document.getElementById("totalExpense").textContent = "฿" + totalExp.toLocaleString('th-TH',{minimumFractionDigits:2});
   document.getElementById("endingBalance").textContent = "฿" + ending.toLocaleString('th-TH',{minimumFractionDigits:2});
-  scheduleCloudSave();
 }
 
 
@@ -979,6 +956,7 @@ function renderReserveManagement(){
               <tr>
                 <th>รายการใช้จ่าย</th>
                 <th class="num" style="width:160px">จำนวนเงิน (฿)</th>
+                <th style="width:120px;text-align:center">หลักฐาน</th>
                 <th style="width:70px;text-align:center">ลบ</th>
               </tr>
             </thead>
@@ -987,9 +965,10 @@ function renderReserveManagement(){
                 <tr>
                   <td>${item.desc}</td>
                   <td class="num">${(parseFloat(item.amount)||0).toFixed(2)}</td>
+                  <td style="text-align:center"><button type="button" style="padding:3px 7px;font-size:11px" onclick="openReserveAttachmentModal('${key}', ${eIdx})">📎 ${(Array.isArray(item.documents) ? item.documents.length : 0)} ไฟล์</button></td>
                   <td style="text-align:center"><button class="danger" style="padding:2px 6px;font-size:11px" onclick="removeResItem('${key}', ${eIdx})">ลบ</button></td>
                 </tr>
-              `).join('') || `<tr><td colspan="3" style="text-align:center;color:var(--muted)">ยังไม่มีรายการใช้จ่าย</td></tr>`}
+              `).join('') || `<tr><td colspan="4" style="text-align:center;color:var(--muted)">ยังไม่มีรายการใช้จ่าย</td></tr>`}
             </tbody>
           </table>
         </div>
@@ -1027,14 +1006,12 @@ function addResItem(key){
   if(!desc){ alert("กรุณากรอกชื่อรายการซื้อของ"); return; }
   if(!reserveExpensesDb[key]) reserveExpensesDb[key] = [];
   
-  reserveExpensesDb[key].push({desc, amount});
-  scheduleCloudSave();
+  reserveExpensesDb[key].push({desc, amount, documents: []});
   renderReserveManagement();
 }
 
 function removeResItem(key, idx){
   reserveExpensesDb[key].splice(idx, 1);
-  scheduleCloudSave();
   renderReserveManagement();
 }
 
@@ -1124,6 +1101,97 @@ function getWaterKeyFromBase(){
   return `${nextY}-${String(nextM).padStart(2, '0')}`;
 }
 
+function getNextWaterMonthKey(monthKey){
+  let [year, month] = monthKey.split("-").map(Number);
+  month += 1;
+  if(month > 12){ month = 1; year += 1; }
+  return `${year}-${String(month).padStart(2, '0')}`;
+}
+
+function getPreviousWaterMonthKey(monthKey){
+  let [year, month] = monthKey.split("-").map(Number);
+  month -= 1;
+  if(month < 1){ month = 12; year -= 1; }
+  return `${year}-${String(month).padStart(2, '0')}`;
+}
+
+function findWaterRecordByHouse(records, houseNo){
+  return (records || []).find(r => String(r.houseNo).trim() === String(houseNo).trim());
+}
+
+function createNextMonthWaterRecord(previousRecord){
+  return {
+    houseNo: previousRecord.houseNo,
+    prevMeter: parseFloat(previousRecord.currMeter) || 0,
+    currMeter: parseFloat(previousRecord.currMeter) || 0,
+    commonFee: previousRecord.commonFee !== undefined ? previousRecord.commonFee : 500,
+    garbageFee: previousRecord.garbageFee !== undefined ? previousRecord.garbageFee : 0,
+    otherName: "",
+    otherAmt: 0
+  };
+}
+
+function ensureWaterMonthRecords(monthKey){
+  if(!waterDb[monthKey]){
+    let previousKey = getPreviousWaterMonthKey(monthKey);
+    let previousRecords = waterDb[previousKey] || [];
+    if(previousRecords.length > 0){
+      waterDb[monthKey] = previousRecords.map(createNextMonthWaterRecord);
+    } else {
+      waterDb[monthKey] = standardHouses.map(hNo => ({
+        houseNo: hNo,
+        prevMeter: 0,
+        currMeter: 0,
+        commonFee: 500,
+        garbageFee: 0,
+        otherName: "",
+        otherAmt: 0
+      }));
+    }
+  }
+}
+
+// Keep the next month's previous-meter value linked by house number,
+// even when the next month already existed before the previous reading changed.
+function syncWaterMeterCarryForwardFromPrevious(monthKey){
+  let previousKey = getPreviousWaterMonthKey(monthKey);
+  let previousRecords = waterDb[previousKey] || [];
+  if(!previousRecords.length) return;
+
+  if(!waterDb[monthKey]) waterDb[monthKey] = [];
+  previousRecords.forEach(previousRecord => {
+    let currentRecord = findWaterRecordByHouse(waterDb[monthKey], previousRecord.houseNo);
+    if(currentRecord){
+      currentRecord.prevMeter = parseFloat(previousRecord.currMeter) || 0;
+      refreshUnpaidPaymentSnapshot(currentRecord);
+    } else {
+      waterDb[monthKey].push(createNextMonthWaterRecord(previousRecord));
+    }
+  });
+}
+
+function syncWaterMeterToNextMonth(monthKey, houseNo, currentMeter){
+  let nextMonthKey = getNextWaterMonthKey(monthKey);
+  let nextRecords = waterDb[nextMonthKey];
+  if(!nextRecords) return;
+
+  let nextRecord = findWaterRecordByHouse(nextRecords, houseNo);
+  if(nextRecord){
+    nextRecord.prevMeter = parseFloat(currentMeter) || 0;
+    refreshUnpaidPaymentSnapshot(nextRecord);
+  } else {
+    nextRecords.push({
+      houseNo: houseNo,
+      prevMeter: parseFloat(currentMeter) || 0,
+      currMeter: parseFloat(currentMeter) || 0,
+      commonFee: 500,
+      garbageFee: 0,
+      otherName: "",
+      otherAmt: 0
+    });
+  }
+}
+
 function changeWaterMonth(){
   let m = parseInt(document.getElementById("waterSelMonth").value);
   let y = parseInt(document.getElementById("waterSelYear").value);
@@ -1135,54 +1203,95 @@ function changeWaterMonth(){
   let currMonthName = monthNames[baseNextM];
 
   document.getElementById("waterHeaderDateLabel").textContent = `ประจำเดือน ${currMonthName} ${baseNextY}`;
-  document.getElementById("waterTableTitle").textContent = `ตารางบันทึกมิเตอร์น้ำและค่าใช้จ่ายประจำเดือน ${currMonthName} ${baseNextY}`;
+  document.getElementById("waterTableTitle").textContent = `ตารางบันทึกมิเตอร์และค่าใช้จ่ายประจำเดือน ${currMonthName} ${baseNextY}`;
   document.getElementById("lblPrevMeterTitle").textContent = `เลขมิเตอร์เดือน${prevMonthName}`;
   document.getElementById("lblCurrMeterTitle").textContent = `เลขมิเตอร์เดือน${currMonthName}`;
   document.getElementById("thPrevCol").textContent = `มิเตอร์ ${prevMonthName}`;
   document.getElementById("thCurrCol").textContent = `มิเตอร์ ${currMonthName}`;
 
   let wKey = `${baseNextY}-${String(baseNextM).padStart(2, '0')}`;
-  
-  if(!waterDb[wKey]){
-    let pM = baseNextM - 1, pY = baseNextY;
-    if(pM < 1){ pM = 12; pY -= 1; }
-    let pKey = `${pY}-${String(pM).padStart(2, '0')}`;
-    let prevRecords = waterDb[pKey] || [];
-
-    if(prevRecords.length > 0){
-      waterDb[wKey] = prevRecords.map(r => ({
-        houseNo: r.houseNo,
-        prevMeter: r.currMeter,
-        currMeter: r.currMeter,
-        commonFee: r.commonFee !== undefined ? r.commonFee : 500,
-        garbageFee: r.garbageFee !== undefined ? r.garbageFee : 0,
-        otherName: "",
-        otherAmt: 0
-      }));
-    } else {
-      waterDb[wKey] = standardHouses.map(hNo => ({
-        houseNo: hNo,
-        prevMeter: 0,
-        currMeter: 0,
-        commonFee: 500,
-        garbageFee: 0,
-        otherName: "",
-        otherAmt: 0
-      }));
-    }
-  }
-
+  ensureWaterMonthRecords(wKey);
+  // Refresh the carried-forward reading every time a month is opened.
+  syncWaterMeterCarryForwardFromPrevious(wKey);
   renderWaterTable();
+}
+
+function renderPaymentStatusCell(record, idx){
+  if(record.paymentStatus === "paid"){
+    return `<span class="payment-status-paid">ชำระแล้ว</span>`;
+  }
+  if(record.paymentStatus === "unpaid"){
+    return `<span class="payment-status-unpaid">ค้างชำระ</span>`;
+  }
+  return `<div class="payment-actions">
+    <button type="button" class="success" onclick="markWaterBillPaid(${idx})">ชำระแล้ว</button>
+    <button type="button" class="danger" onclick="markWaterBillUnpaid(${idx})">ค้างชำระ</button>
+  </div>`;
+}
+
+function calculateWaterBillSnapshot(record, rate){
+  let units = Math.max(0, (parseFloat(record.currMeter) || 0) - (parseFloat(record.prevMeter) || 0));
+  let waterAmount = units * rate;
+  let commonFee = parseFloat(record.commonFee) || 0;
+  let garbageFee = parseFloat(record.garbageFee) || 0;
+  let otherAmount = parseFloat(record.otherAmt) || 0;
+  return {
+    waterUnits: units,
+    waterRate: rate,
+    waterAmount: waterAmount,
+    commonFee: commonFee,
+    garbageFee: garbageFee,
+    otherName: record.otherName || "",
+    otherAmount: otherAmount,
+    totalAmount: waterAmount + commonFee + garbageFee + otherAmount
+  };
+}
+
+function refreshUnpaidPaymentSnapshot(record, fallbackRate = null){
+  if(!record || record.paymentStatus !== "unpaid") return;
+  let savedRate = record.paymentSnapshot && record.paymentSnapshot.waterRate;
+  let rate = savedRate !== undefined
+    ? (parseFloat(savedRate) || 0)
+    : (fallbackRate !== null ? fallbackRate : (parseFloat(document.getElementById("waterRate").value) || 0));
+  record.paymentSnapshot = calculateWaterBillSnapshot(record, rate);
+}
+
+function formatMoney(value){
+  return (parseFloat(value) || 0).toLocaleString('th-TH', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
+}
+
+function getPaymentStatusProgressForMonth(monthKey){
+  let records = waterDb[monthKey] || [];
+  let total = records.length;
+  let marked = records.filter(record =>
+    record.paymentStatus === "paid" || record.paymentStatus === "unpaid"
+  ).length;
+  return {
+    total: total,
+    marked: marked,
+    remaining: Math.max(0, total - marked),
+    complete: total > 0 && marked === total
+  };
+}
+
+function getPaymentStatusProgressNote(monthKey){
+  let progress = getPaymentStatusProgressForMonth(monthKey);
+  if(progress.total === 0){
+    return `<div style="margin-top:4px;font-size:10px;color:var(--muted);text-align:left;">ยังไม่มีข้อมูลมิเตอร์ของเดือนนี้</div>`;
+  }
+  if(progress.complete){
+    return `<div style="margin-top:4px;font-size:10px;color:var(--success);text-align:left;">บันทึกสถานะครบแล้ว ${progress.marked}/${progress.total} หลัง</div>`;
+  }
+  return `<div style="margin-top:4px;font-size:10px;color:var(--warning);text-align:left;">บันทึกสถานะแล้ว ${progress.marked}/${progress.total} หลัง · ยอดรับเป็นยอดที่ยืนยันแล้วระหว่างดำเนินการ</div>`;
 }
 
 function renderWaterTable(){
   let wKey = getWaterKeyFromBase();
-  let records = waterDb[wKey] || [];
+  let records = sortWaterRecordsByHouseNo(waterDb[wKey] || []);
   let rate = parseFloat(document.getElementById("waterRate").value) || 0;
-
-  let totalUnits = 0;
-  let totalPureWaterMoney = 0;
-  let totalGrandSum = 0;
 
   let html = records.map((r, idx) => {
     let units = Math.max(0, (parseFloat(r.currMeter) || 0) - (parseFloat(r.prevMeter) || 0));
@@ -1191,10 +1300,6 @@ function renderWaterTable(){
     let garbage = parseFloat(r.garbageFee) || 0;
     let oAmt = parseFloat(r.otherAmt) || 0;
     let rowGrand = waterCost + common + garbage + oAmt;
-
-    totalUnits += units;
-    totalPureWaterMoney += waterCost;
-    totalGrandSum += rowGrand;
 
     return `<tr>
       <td><a href="javascript:void(0)" onclick="openHouseBillModal(${idx})" style="color:var(--primary);text-decoration:underline;font-weight:bold;">บ้านเลขที่ ${r.houseNo}</a></td>
@@ -1210,15 +1315,15 @@ function renderWaterTable(){
           <input type="number" id="oamt_${idx}" placeholder="จำนวนเงิน" value="${r.otherAmt}" step="1" oninput="onCellInput(${idx}, 'otherAmt', this.value)" style="width:70px;text-align:right">
         </div>
       </td>
-      <td class="num" style="font-weight:bold;color:var(--success);" id="rgrand_${idx}">${rowGrand.toLocaleString('th-TH',{minimumFractionDigits:2})}</td>
+      <td class="num" style="font-weight:bold;color:var(--success);" id="rgrand_${idx}">${formatMoney(rowGrand)}</td>
+      <td style="text-align:center">${renderPaymentStatusCell(r, idx)}</td>
       <td style="text-align:center"><button class="danger" style="padding:4px 8px;font-size:11px" onclick="removeWaterRec(${idx})">ลบ</button></td>
     </tr>`;
   }).join('');
 
-  document.getElementById("waterTableBody").innerHTML = html || `<tr><td colspan="10" style="text-align:center;color:var(--muted)">ยังไม่มีข้อมูลมิเตอร์น้ำในเดือนนี้</td></tr>`;
+  document.getElementById("waterTableBody").innerHTML = html || `<tr><td colspan="11" style="text-align:center;color:var(--muted)">ยังไม่มีข้อมูลมิเตอร์น้ำในเดือนนี้</td></tr>`;
   updateWaterSummary(records, rate);
-  syncWaterRevenueToPattern1(wKey, totalPureWaterMoney);
-  scheduleCloudSave();
+  syncWaterRevenueToPattern1(getSelectedAccountingMonthKey());
 }
 
 function onCellInput(idx, field, val){
@@ -1231,6 +1336,7 @@ function onCellInput(idx, field, val){
 
   let r = waterDb[wKey][idx];
   let rate = parseFloat(document.getElementById("waterRate").value) || 0;
+  refreshUnpaidPaymentSnapshot(r, rate);
   let units = Math.max(0, (parseFloat(r.currMeter) || 0) - (parseFloat(r.prevMeter) || 0));
   let waterCost = units * rate;
   let common = parseFloat(r.commonFee) || 0;
@@ -1240,22 +1346,24 @@ function onCellInput(idx, field, val){
 
   document.getElementById(`unit_${idx}`).textContent = units;
   document.getElementById(`wcost_${idx}`).textContent = waterCost.toFixed(2);
-  document.getElementById(`rgrand_${idx}`).textContent = rowGrand.toLocaleString('th-TH',{minimumFractionDigits:2});
+  document.getElementById(`rgrand_${idx}`).textContent = formatMoney(rowGrand);
+
+  // A current reading is the next month's previous reading for the same house.
+  if(field === 'currMeter'){
+    syncWaterMeterToNextMonth(wKey, r.houseNo, r.currMeter);
+  }
 
   let records = waterDb[wKey];
   updateWaterSummary(records, rate);
-
-  let totalPureWaterMoney = records.reduce((sum, item) => {
-    let u = Math.max(0, (item.currMeter || 0) - (item.prevMeter || 0));
-    return sum + (u * rate);
-  }, 0);
-  syncWaterRevenueToPattern1(wKey, totalPureWaterMoney);
-  scheduleCloudSave();
+  syncWaterRevenueToPattern1(getSelectedAccountingMonthKey());
 }
 
 function updateWaterSummary(records, rate){
   let totalUnits = 0;
   let totalPureWaterMoney = 0;
+  let totalCommon = 0;
+  let totalGarbage = 0;
+  let totalOther = 0;
   let totalGrandSum = 0;
 
   records.forEach(r => {
@@ -1268,15 +1376,39 @@ function updateWaterSummary(records, rate){
 
     totalUnits += units;
     totalPureWaterMoney += waterCost;
+    totalCommon += common;
+    totalGarbage += garbage;
+    totalOther += oAmt;
     totalGrandSum += rowGrand;
   });
 
-  document.getElementById("totalWaterUnits").textContent = `รวมยูนิตทั้งหมด: ${totalUnits} ยูนิต | ยอดค่าน้ำรวม (ลิงก์ไปหน้าหลัก): ฿${totalPureWaterMoney.toLocaleString('th-TH',{minimumFractionDigits:2})}`;
-  document.getElementById("totalGrandSum").textContent = `รวมยอดรับทั้งสิ้น: ฿${totalGrandSum.toLocaleString('th-TH',{minimumFractionDigits:2})}`;
+  document.getElementById("totalWaterUsageSummary").textContent =
+    `ปริมาณน้ำใช้รวม ${totalUnits.toLocaleString('th-TH',{maximumFractionDigits:1})} ยูนิต คิดเป็นเงิน ฿${formatMoney(totalPureWaterMoney)}`;
+
+  // Excel-style final row: totals for every charge column.
+  document.getElementById("waterTableFoot").innerHTML = `
+    <tr>
+      <td>รวมทั้งหมด</td>
+      <td></td>
+      <td></td>
+      <td class="num">${totalUnits.toLocaleString('th-TH',{maximumFractionDigits:1})}</td>
+      <td class="num">${formatMoney(totalPureWaterMoney)}</td>
+      <td class="num">${formatMoney(totalCommon)}</td>
+      <td class="num">${formatMoney(totalGarbage)}</td>
+      <td class="num">${formatMoney(totalOther)}</td>
+      <td class="num">${formatMoney(totalGrandSum)}</td>
+      <td></td>
+      <td></td>
+    </tr>`;
 }
 
 function removeWaterRec(idx){
   let wKey = getWaterKeyFromBase();
+  let record = (waterDb[wKey] || [])[idx];
+  if(record && record.paymentStatus === "unpaid"){
+    alert("บ้านหลังนี้มีรายการค้างชำระ กรุณาจัดการยอดค้างในหน้ารายการลูกบ้านค้างชำระก่อน จึงจะลบรายการได้");
+    return;
+  }
   waterDb[wKey].splice(idx, 1);
   renderWaterTable();
 }
@@ -1293,6 +1425,7 @@ function addHouseRecord(){
   waterDb[wKey].push({
     houseNo, prevMeter, currMeter, commonFee: 500, garbageFee: 0, otherName: "", otherAmt: 0
   });
+  syncWaterMeterToNextMonth(wKey, houseNo, currMeter);
 
   document.getElementById("addHouseNo").value = "";
   document.getElementById("addPrevMeter").value = currMeter;
@@ -1300,37 +1433,516 @@ function addHouseRecord(){
   renderWaterTable();
 }
 
-function syncWaterRevenueToPattern1(wKey, waterAmt = null){
-  if(waterAmt === null){
-    let records = waterDb[wKey] || [];
-    let rate = parseFloat(document.getElementById("waterRate").value) || 0;
-    waterAmt = records.reduce((sum, r) => {
-      let u = Math.max(0, (r.currMeter || 0) - (r.prevMeter || 0));
-      return sum + (u * rate);
-    }, 0);
+function calculateConfirmedWaterRevenue(receiptMonthKey){
+  let total = 0;
+  Object.keys(waterDb).forEach(billMonthKey => {
+    (waterDb[billMonthKey] || []).forEach(record => {
+      if(record.paymentStatus !== "paid") return;
+      let paidInMonthKey = record.paidInMonthKey || billMonthKey;
+      if(paidInMonthKey !== receiptMonthKey) return;
+
+      let amount = record.paidWaterAmount;
+      if(amount === undefined && record.paymentSnapshot){
+        amount = record.paymentSnapshot.waterAmount;
+      }
+      total += parseFloat(amount) || 0;
+    });
+  });
+  return total;
+}
+
+function hasPaymentActivityForMonth(receiptMonthKey){
+  // Do not overwrite old accounting months until payment tracking is used there.
+  // A month has payment activity once at least one bill has an explicit status,
+  // or a paid bill (including an old arrears bill) has been received in this month.
+  let progress = getPaymentStatusProgressForMonth(receiptMonthKey);
+  if(progress.marked > 0) return true;
+
+  return Object.keys(waterDb).some(billMonthKey =>
+    (waterDb[billMonthKey] || []).some(r =>
+      r.paymentStatus === "paid" && (r.paidInMonthKey || billMonthKey) === receiptMonthKey
+    )
+  );
+}
+
+function syncWaterRevenueToPattern1(receiptMonthKey){
+  let hasActivity = hasPaymentActivityForMonth(receiptMonthKey);
+
+  if(hasActivity){
+    // Only money for water charges on bills acknowledged as paid is recognized.
+    // Late payments are recognized in the month they are acknowledged as received.
+    // If the monthly status entry is incomplete, this remains a running confirmed-receipts
+    // total; the account row shows the status-entry progress separately.
+    let waterAmt = calculateConfirmedWaterRevenue(receiptMonthKey);
+
+    if(!db[receiptMonthKey]){
+      db[receiptMonthKey] = {
+        endingBalance: 0,
+        incomes: JSON.parse(JSON.stringify(defaultIncomes)),
+        expenses: JSON.parse(JSON.stringify(defaultExpenses))
+      };
+    }
+    let waterItem = db[receiptMonthKey].incomes.find(i => i.isWaterLinked);
+    if(waterItem){
+      waterItem.amount = waterAmt;
+    } else {
+      db[receiptMonthKey].incomes.push({desc: "ค่าน้ำประปาหมู่บ้าน", amount: waterAmt, isDefault: true, isWaterLinked: true});
+    }
   }
 
-  if(!db[wKey]){
-    db[wKey] = {
-      endingBalance: 0,
-      incomes: JSON.parse(JSON.stringify(defaultIncomes)),
-      expenses: JSON.parse(JSON.stringify(defaultExpenses))
-    };
-  }
-  let waterItem = db[wKey].incomes.find(i => i.isWaterLinked);
-  if(waterItem){
-    waterItem.amount = waterAmt;
-  } else {
-    db[wKey].incomes.push({desc: "ค่าน้ำประปาหมู่บ้าน", amount: waterAmt, isDefault: true, isWaterLinked: true});
-  }
-
-  let curKey = getCurrentKey();
-  if(curKey === wKey){
+  // Refresh the account display even before all houses have a status,
+  // so the user can see how many monthly records have been processed.
+  let curKey = getSelectedAccountingMonthKey();
+  if(curKey === receiptMonthKey && db[curKey]){
     let m = parseInt(document.getElementById("selMonth").value);
     let y = parseInt(document.getElementById("selYear").value);
     let prevBal = getEnding(`${y}-${String(m).padStart(2, '0')}`);
     renderTables(curKey, prevBal);
   }
+}
+
+
+/* ================================================================= */
+/* DOCUMENT & PHOTO LIBRARY - OPTIONAL ATTACHMENTS ON RESERVE ITEMS */
+/* ================================================================= */
+let activeReserveAttachmentKey = "";
+let activeReserveAttachmentIndex = -1;
+
+function getDriveFileIdFromUrl(rawUrl){
+  try{
+    const url = new URL(String(rawUrl || "").trim());
+    if(url.protocol !== "https:") return "";
+    if(!["drive.google.com", "docs.google.com"].includes(url.hostname.toLowerCase())) return "";
+    const queryId = url.searchParams.get("id");
+    if(queryId) return queryId;
+    const match = url.pathname.match(/\/d\/([a-zA-Z0-9_-]+)/);
+    return match ? match[1] : "";
+  }catch(error){
+    return "";
+  }
+}
+
+function getDrivePreviewUrl(fileId){
+  return `https://drive.google.com/file/d/${encodeURIComponent(fileId)}/preview`;
+}
+
+function getDriveThumbnailUrl(fileId){
+  return `https://drive.google.com/thumbnail?id=${encodeURIComponent(fileId)}&sz=w360`;
+}
+
+function getReserveAttachment(key, itemIndex, documentIndex){
+  const items = reserveExpensesDb[key] || [];
+  const item = items[itemIndex];
+  if(!item || !Array.isArray(item.documents)) return null;
+  return item.documents[documentIndex] || null;
+}
+
+function openReserveAttachmentModal(key, itemIndex){
+  const item = (reserveExpensesDb[key] || [])[itemIndex];
+  if(!item) return;
+  activeReserveAttachmentKey = key;
+  activeReserveAttachmentIndex = itemIndex;
+  if(!Array.isArray(item.documents)) item.documents = [];
+
+  document.getElementById("attachmentExpenseTitle").textContent = `${item.desc || "รายการใช้จ่าย"} · ฿${formatMoney(item.amount)}`;
+  document.getElementById("attachmentMonthTitle").textContent = `เดือน ${formatMonthKey(key)}`;
+  document.getElementById("attachmentTitle").value = "";
+  document.getElementById("attachmentType").value = "image";
+  document.getElementById("attachmentDriveUrl").value = "";
+  document.getElementById("attachmentNote").value = "";
+  renderReserveAttachmentList();
+  document.getElementById("reserveAttachmentModal").style.display = "flex";
+}
+
+function closeReserveAttachmentModal(){
+  document.getElementById("reserveAttachmentModal").style.display = "none";
+  activeReserveAttachmentKey = "";
+  activeReserveAttachmentIndex = -1;
+}
+
+function renderReserveAttachmentList(){
+  const item = (reserveExpensesDb[activeReserveAttachmentKey] || [])[activeReserveAttachmentIndex];
+  const list = document.getElementById("attachmentExistingList");
+  if(!item || !Array.isArray(item.documents) || !item.documents.length){
+    list.innerHTML = `<div style="font-size:11px;color:var(--muted);padding:8px 0;">ยังไม่มีหลักฐานแนบกับรายการนี้</div>`;
+    return;
+  }
+  list.innerHTML = `<div style="font-size:12px;font-weight:bold;margin-bottom:6px;">หลักฐานที่แนบแล้ว</div>` + item.documents.map((doc, index) => `
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--line);">
+      <div style="min-width:0;">
+        <div style="font-size:12px;font-weight:bold;overflow-wrap:anywhere;">${escapeHtml(doc.title || "ไม่มีชื่อ")}</div>
+        <div style="font-size:10px;color:var(--muted);">${escapeHtml(doc.type || "document")} · ${escapeHtml(doc.addedAt || "")}</div>
+      </div>
+      <button type="button" class="danger" style="padding:4px 7px;font-size:10px;flex:none;" onclick="removeReserveAttachment(${index})">ลบลิงก์</button>
+    </div>`).join("");
+}
+
+function saveReserveAttachment(){
+  const item = (reserveExpensesDb[activeReserveAttachmentKey] || [])[activeReserveAttachmentIndex];
+  if(!item){ alert("ไม่พบรายการใช้จ่ายที่ต้องการแนบหลักฐาน"); return; }
+
+  const title = document.getElementById("attachmentTitle").value.trim();
+  const type = document.getElementById("attachmentType").value;
+  const driveUrl = document.getElementById("attachmentDriveUrl").value.trim();
+  const note = document.getElementById("attachmentNote").value.trim();
+  const fileId = getDriveFileIdFromUrl(driveUrl);
+
+  if(!title){ alert("กรุณากรอกชื่อหลักฐาน"); return; }
+  if(!fileId){ alert("กรุณาวางลิงก์ไฟล์จาก Google Drive ให้ถูกต้อง (ต้องเป็นลิงก์ drive.google.com หรือ docs.google.com)"); return; }
+
+  if(!Array.isArray(item.documents)) item.documents = [];
+  item.documents.push({
+    title: title,
+    type: type,
+    driveUrl: driveUrl,
+    driveFileId: fileId,
+    note: note,
+    addedAt: new Date().toISOString()
+  });
+
+  renderReserveAttachmentList();
+  renderReserveManagement();
+  if(document.getElementById("view5Container").style.display !== "none") renderDocumentLibrary();
+  document.getElementById("attachmentTitle").value = "";
+  document.getElementById("attachmentDriveUrl").value = "";
+  document.getElementById("attachmentNote").value = "";
+  alert("เพิ่มลิงก์หลักฐานแล้ว");
+}
+
+function removeReserveAttachment(documentIndex){
+  const item = (reserveExpensesDb[activeReserveAttachmentKey] || [])[activeReserveAttachmentIndex];
+  if(!item || !Array.isArray(item.documents) || !item.documents[documentIndex]) return;
+  if(!confirm("ยืนยันลบเฉพาะลิงก์หลักฐานนี้? ไฟล์ต้นฉบับใน Google Drive จะไม่ถูกลบ")) return;
+  item.documents.splice(documentIndex, 1);
+  renderReserveAttachmentList();
+  renderReserveManagement();
+  if(document.getElementById("view5Container").style.display !== "none") renderDocumentLibrary();
+}
+
+function openDocumentPreview(key, itemIndex, documentIndex){
+  const doc = getReserveAttachment(key, itemIndex, documentIndex);
+  if(!doc) return;
+  const fileId = doc.driveFileId || getDriveFileIdFromUrl(doc.driveUrl);
+  if(!fileId){ alert("ไม่พบรหัสไฟล์ในลิงก์ Google Drive นี้"); return; }
+  document.getElementById("documentPreviewTitle").textContent = doc.title || "ตัวอย่างเอกสาร";
+  document.getElementById("documentPreviewFrame").src = getDrivePreviewUrl(fileId);
+  document.getElementById("documentPreviewOpenLink").href = doc.driveUrl;
+  document.getElementById("documentPreviewModal").style.display = "flex";
+}
+
+function closeDocumentPreview(){
+  document.getElementById("documentPreviewFrame").src = "about:blank";
+  document.getElementById("documentPreviewModal").style.display = "none";
+}
+
+function formatDocumentDate(value){
+  if(!value) return "";
+  const date = new Date(value);
+  if(Number.isNaN(date.getTime())) return String(value);
+  return date.toLocaleDateString("th-TH", {year:"numeric", month:"short", day:"numeric"});
+}
+
+function renderDocumentLibrary(){
+  const container = document.getElementById("documentLibraryContainer");
+  const filesByMonth = {};
+  let totalFiles = 0;
+
+  Object.keys(reserveExpensesDb || {}).sort().forEach(key => {
+    const items = Array.isArray(reserveExpensesDb[key]) ? reserveExpensesDb[key] : [];
+    items.forEach((item, itemIndex) => {
+      const documents = Array.isArray(item.documents) ? item.documents : [];
+      documents.forEach((doc, documentIndex) => {
+        if(!doc || !doc.driveUrl) return;
+        if(!filesByMonth[key]) filesByMonth[key] = [];
+        filesByMonth[key].push({key, itemIndex, documentIndex, item, doc});
+        totalFiles++;
+      });
+    });
+  });
+
+  document.getElementById("documentLibraryCount").textContent = `${totalFiles} ไฟล์`;
+  if(totalFiles === 0){
+    container.innerHTML = `<div class="panel doc-library-empty">
+      <div style="font-size:30px;margin-bottom:8px;">📚</div>
+      <div style="font-weight:bold;margin-bottom:5px;">ยังไม่มีไฟล์ในคลังภาพและเอกสาร</div>
+      <div style="font-size:12px;line-height:1.7;">ไปที่หน้า “กระเป๋าเงินสำรอง” แล้วกดปุ่ม “📎 0 ไฟล์” ในรายการใช้จ่าย เพื่อเพิ่มลิงก์ Google Drive<br>เมื่อแนบแล้ว ไฟล์จะปรากฏในคลังนี้โดยอัตโนมัติ</div>
+    </div>`;
+    return;
+  }
+
+  container.innerHTML = Object.keys(filesByMonth).sort().reverse().map(key => {
+    const entries = filesByMonth[key];
+    const cards = entries.map(entry => {
+      const doc = entry.doc;
+      const title = escapeHtml(doc.title || "ไม่มีชื่อไฟล์");
+      const type = doc.type || "document";
+      const icon = type === "image" ? "🖼️" : (type === "pdf" ? "📕" : "📄");
+      const thumb = type === "image" && (doc.driveFileId || getDriveFileIdFromUrl(doc.driveUrl))
+        ? `<img src="${getDriveThumbnailUrl(doc.driveFileId || getDriveFileIdFromUrl(doc.driveUrl))}" alt="${title}" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';"><div class="doc-library-fallback"><span style="font-size:28px;">🖼️</span><span>รูปย่อไม่แสดง<br>ตรวจสิทธิ์ Google Drive</span></div>`
+        : `<div style="display:flex;align-items:center;justify-content:center;flex-direction:column;gap:5px;color:var(--muted);"><span style="font-size:38px;">${icon}</span><span style="font-size:11px;">${type === "pdf" ? "PDF / สลิป" : "เอกสาร"}</span></div>`;
+      const note = doc.note ? `<div class="doc-library-meta">หมายเหตุ: ${escapeHtml(doc.note)}</div>` : "";
+      return `<div class="doc-library-card">
+        <button type="button" class="doc-library-thumb" style="border:0;border-radius:0;padding:0;" onclick="openDocumentPreview('${entry.key}',${entry.itemIndex},${entry.documentIndex})" title="เปิดตัวอย่างไฟล์">${thumb}</button>
+        <div class="doc-library-card-body">
+          <div class="doc-library-title">${title}</div>
+          <div class="doc-library-meta">รายการ: ${escapeHtml(entry.item.desc || "ไม่ระบุ")}<br>ยอดใช้จ่าย: ฿${formatMoney(entry.item.amount)}<br>วันที่แนบ: ${escapeHtml(formatDocumentDate(doc.addedAt))}</div>
+          ${note}
+          <div class="doc-library-actions">
+            <button type="button" class="primary" onclick="openDocumentPreview('${entry.key}',${entry.itemIndex},${entry.documentIndex})">ดูตัวอย่าง</button>
+            <a href="${escapeHtml(doc.driveUrl)}" target="_blank" rel="noopener noreferrer" style="border:1px solid var(--line);border-radius:8px;color:var(--primary);">เปิด Drive ↗</a>
+          </div>
+        </div>
+      </div>`;
+    }).join("");
+
+    return `<section>
+      <h3 class="doc-library-month">📅 ${escapeHtml(formatMonthKey(key))} · ${entries.length} ไฟล์</h3>
+      <div class="doc-library-grid">${cards}</div>
+    </section>`;
+  }).join("");
+}
+
+/* ================================================================= */
+/* PAYMENT STATUS & ARREARS MANAGEMENT */
+/* ================================================================= */
+let arrearsHouseIndex = [];
+let arrearsPaymentActions = [];
+let activeArrearsHouseForReport = "";
+
+function markWaterBillPaid(idx){
+  let wKey = getWaterKeyFromBase();
+  let record = (waterDb[wKey] || [])[idx];
+  if(!record || record.paymentStatus) return;
+
+  let receiptMonthKey = getSelectedAccountingMonthKey();
+  if(receiptMonthKey !== wKey){
+    alert("เดือนบัญชีและเดือนบริหารค่าใช้จ่ายไม่ตรงกัน กรุณาเลือกเดือนเดียวกันก่อนบันทึกการชำระ");
+    return;
+  }
+
+  let rate = parseFloat(document.getElementById("waterRate").value) || 0;
+  let snapshot = calculateWaterBillSnapshot(record, rate);
+  record.paymentSnapshot = snapshot;
+  record.paymentStatus = "paid";
+  record.paidAt = new Date().toISOString();
+  record.paidInMonthKey = receiptMonthKey;
+  record.paidWaterAmount = snapshot.waterAmount;
+  record.paidTotalAmount = snapshot.totalAmount;
+
+  syncWaterRevenueToPattern1(getSelectedAccountingMonthKey());
+  renderWaterTable();
+}
+
+function markWaterBillUnpaid(idx){
+  let wKey = getWaterKeyFromBase();
+  let record = (waterDb[wKey] || [])[idx];
+  if(!record || record.paymentStatus) return;
+
+  let rate = parseFloat(document.getElementById("waterRate").value) || 0;
+  let snapshot = calculateWaterBillSnapshot(record, rate);
+  record.paymentSnapshot = snapshot;
+  record.paymentStatus = "unpaid";
+  record.unpaidAt = new Date().toISOString();
+  delete record.paidAt;
+  delete record.paidInMonthKey;
+  delete record.paidWaterAmount;
+  delete record.paidTotalAmount;
+
+  syncWaterRevenueToPattern1(getSelectedAccountingMonthKey());
+  renderWaterTable();
+}
+
+function getArrearsSnapshot(record, billMonthKey){
+  if(record.paymentSnapshot && typeof record.paymentSnapshot === "object"){
+    return record.paymentSnapshot;
+  }
+  // Fallback for unpaid records created before the snapshot field existed.
+  let rate = parseFloat(document.getElementById("waterRate").value) || 0;
+  return calculateWaterBillSnapshot(record, rate);
+}
+
+function getArrearsByHouse(){
+  let grouped = {};
+  Object.keys(waterDb).sort().forEach(monthKey => {
+    (waterDb[monthKey] || []).forEach(record => {
+      if(record.paymentStatus !== "unpaid") return;
+      let houseNo = String(record.houseNo);
+      if(!grouped[houseNo]) grouped[houseNo] = [];
+      let snapshot = getArrearsSnapshot(record, monthKey);
+      grouped[houseNo].push({
+        monthKey: monthKey,
+        record: record,
+        snapshot: snapshot,
+        amount: parseFloat(snapshot.totalAmount) || 0
+      });
+    });
+  });
+  Object.keys(grouped).forEach(houseNo => {
+    grouped[houseNo].sort((a,b) => a.monthKey.localeCompare(b.monthKey));
+  });
+  return grouped;
+}
+
+function formatMonthKey(monthKey){
+  if(!monthKey || !/^\d{4}-\d{2}$/.test(monthKey)) return monthKey || "ไม่ระบุเดือน";
+  let [year, month] = monthKey.split("-").map(Number);
+  return `${monthNames[month]} ${year}`;
+}
+
+function escapeHtml(value){
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
+  }[char]));
+}
+
+function renderArrearsManagement(){
+  let grouped = getArrearsByHouse();
+  let houseNumbers = Object.keys(grouped).sort((a,b) => a.localeCompare(b, 'th', {numeric:true}));
+  arrearsHouseIndex = houseNumbers;
+  arrearsPaymentActions = [];
+
+  let totalDebt = 0;
+  let totalDebtMonths = 0;
+  houseNumbers.forEach(houseNo => {
+    grouped[houseNo].forEach(item => {
+      totalDebt += item.amount;
+      totalDebtMonths++;
+    });
+  });
+
+  let receiptMonthKey = getSelectedAccountingMonthKey();
+  let receiptLabel = formatMonthKey(receiptMonthKey);
+  let receiptLabelNode = document.getElementById("arrearsReceiptMonthLabel");
+  if(receiptLabelNode){
+    receiptLabelNode.textContent = `เดือนที่บันทึกรับชำระ: ${receiptLabel}`;
+  }
+  document.getElementById("arrearsSummaryBar").innerHTML = `
+    <span>ค้างชำระ ${houseNumbers.length} หลัง / ${totalDebtMonths} รายการ</span>
+    <span>ยอดค้างสะสม ฿${formatMoney(totalDebt)}</span>`;
+
+  let container = document.getElementById("arrearsListContainer");
+  if(!houseNumbers.length){
+    container.innerHTML = `<div class="panel" style="text-align:center;color:var(--muted);padding:30px;">ยังไม่มีรายการลูกบ้านค้างชำระ</div>`;
+    return;
+  }
+
+  container.innerHTML = houseNumbers.map((houseNo, houseIdx) => {
+    let items = grouped[houseNo];
+    let houseTotal = items.reduce((sum,item) => sum + item.amount, 0);
+    let monthRows = items.map(item => {
+      let actionIndex = arrearsPaymentActions.push({houseNo:houseNo, monthKey:item.monthKey}) - 1;
+      return `
+        <div class="arrears-month-row">
+          <div>
+            <div style="font-weight:bold;">${escapeHtml(formatMonthKey(item.monthKey))}</div>
+            <div style="font-size:11px;color:var(--muted);">ค่าน้ำ ${formatMoney(item.snapshot.waterAmount)} · ส่วนกลาง ${formatMoney(item.snapshot.commonFee)} · ขยะ ${formatMoney(item.snapshot.garbageFee)} · อื่นๆ ${formatMoney(item.snapshot.otherAmount)}</div>
+          </div>
+          <div style="text-align:right;font-weight:bold;color:var(--danger);">฿${formatMoney(item.amount)}</div>
+          <div class="arrears-payment-action">
+            <button type="button" class="success" style="font-size:11px;padding:5px 8px;" onclick="markArrearsPaidByIndex(${actionIndex})">รับทราบชำระ</button>
+          </div>
+        </div>`;
+    }).join('');
+
+    return `
+      <div class="panel" style="border:1px solid var(--danger);">
+        <h2 style="color:var(--danger);margin-bottom:10px;">
+          <span>บ้านเลขที่ ${escapeHtml(houseNo)}</span>
+          <span style="font-size:12px;background:rgba(248,113,113,0.12);padding:4px 10px;border-radius:20px;">ค้าง ${items.length} เดือน</span>
+        </h2>
+        <div class="table-wrap">
+          <div style="font-size:12px;color:var(--muted);font-weight:bold;display:grid;grid-template-columns:1.2fr 1fr auto;gap:8px;padding:5px 0;border-bottom:1px solid var(--line);">
+            <span>เดือนที่ค้าง</span><span style="text-align:right;">ยอดเงิน</span><span>จัดการ</span>
+          </div>
+          ${monthRows}
+        </div>
+        <div class="summary-box red" style="margin-top:10px;padding:9px 12px;">
+          <span>ยอดค้างสะสมของบ้านเลขที่ ${escapeHtml(houseNo)}</span>
+          <span>฿${formatMoney(houseTotal)}</span>
+        </div>
+        <div style="display:flex;justify-content:flex-end;margin-top:10px;">
+          <button type="button" class="primary" onclick="openArrearsSummaryByIndex(${houseIdx})">แสดงผลสรุป / ส่งออกภาพ</button>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function markArrearsPaidByIndex(actionIndex){
+  let action = arrearsPaymentActions[actionIndex];
+  if(!action) return;
+  let records = waterDb[action.monthKey] || [];
+  let record = findWaterRecordByHouse(records, action.houseNo);
+  if(!record || record.paymentStatus !== "unpaid") return;
+
+  let receiptMonthKey = getSelectedAccountingMonthKey();
+  if(receiptMonthKey !== getWaterKeyFromBase()){
+    alert("เดือนบัญชีและเดือนบริหารค่าใช้จ่ายไม่ตรงกัน กรุณาเลือกเดือนเดียวกันก่อนบันทึกรับชำระ");
+    return;
+  }
+  let snapshot = getArrearsSnapshot(record, action.monthKey);
+  let confirmed = confirm(
+    `ยืนยันรับชำระบ้านเลขที่ ${action.houseNo}\n` +
+    `บิลเดือน ${formatMonthKey(action.monthKey)}\n` +
+    `จำนวนเงิน ฿${formatMoney(snapshot.totalAmount)}\n\n` +
+    `จะบันทึกยอดค่าน้ำที่ได้รับเป็นรายรับเดือน ${formatMonthKey(receiptMonthKey)}`
+  );
+  if(!confirmed) return;
+
+  record.paymentStatus = "paid";
+  record.paidAt = new Date().toISOString();
+  record.paidInMonthKey = receiptMonthKey;
+  record.paymentSnapshot = snapshot;
+  record.paidWaterAmount = parseFloat(snapshot.waterAmount) || 0;
+  record.paidTotalAmount = parseFloat(snapshot.totalAmount) || 0;
+
+  syncWaterRevenueToPattern1(receiptMonthKey);
+  renderArrearsManagement();
+  if(getWaterKeyFromBase() === action.monthKey){
+    renderWaterTable();
+  }
+}
+
+function openArrearsSummaryByIndex(houseIndex){
+  let houseNo = arrearsHouseIndex[houseIndex];
+  if(houseNo === undefined) return;
+  activeArrearsHouseForReport = houseNo;
+  let grouped = getArrearsByHouse();
+  let items = grouped[houseNo] || [];
+  let total = items.reduce((sum,item) => sum + item.amount, 0);
+
+  document.getElementById("arrearsReportHouseTitle").textContent = `รายละเอียดค้างชำระ บ้านเลขที่ ${houseNo}`;
+  document.getElementById("arrearsReportMonthRows").innerHTML = items.map(item => `
+    <div style="padding:10px 0;border-bottom:1px solid #475569;">
+      <div style="display:flex;justify-content:space-between;gap:10px;font-weight:bold;">
+        <span>${escapeHtml(formatMonthKey(item.monthKey))}</span>
+        <span style="color:#f87171;">฿${formatMoney(item.amount)}</span>
+      </div>
+      <div style="margin-top:5px;color:#cbd5e1;font-size:12px;line-height:1.8;">
+        ค่าน้ำ ${formatMoney(item.snapshot.waterAmount)} บาท<br>
+        ค่าส่วนกลาง ${formatMoney(item.snapshot.commonFee)} บาท<br>
+        ค่าขยะ ${formatMoney(item.snapshot.garbageFee)} บาท<br>
+        ${item.snapshot.otherName ? escapeHtml(item.snapshot.otherName) : "ค่าใช้จ่ายอื่น"} ${formatMoney(item.snapshot.otherAmount)} บาท
+      </div>
+    </div>`).join('') || `<div style="color:#cbd5e1;">ไม่มีรายการค้างชำระ</div>`;
+  document.getElementById("arrearsReportGrandTotal").textContent = `฿${formatMoney(total)}`;
+  document.getElementById("arrearsHouseReportModal").style.display = "flex";
+}
+
+function closeArrearsHouseReportModal(){
+  document.getElementById("arrearsHouseReportModal").style.display = "none";
+}
+
+function exportArrearsHouseImage(){
+  const captureElement = document.getElementById("captureArrearsHouseArea");
+  let safeHouseNo = String(activeArrearsHouseForReport).replace(/[^a-zA-Z0-9ก-๙_-]/g, "_");
+  html2canvas(captureElement, {scale:2, useCORS:true}).then(canvas => {
+    let link = document.createElement("a");
+    link.download = `Arrears_House_${safeHouseNo}.png`;
+    link.href = canvas.toDataURL("image/png");
+    link.click();
+  }).catch(err => {
+    alert("เกิดข้อผิดพลาดในการบันทึกภาพสรุปหนี้ค้างชำระ");
+  });
 }
 
 
@@ -1458,7 +2070,7 @@ function exportReportImage(){
   });
 }
 
-initializeSupabaseApp();
+changeMonth();
 </script>
 </body>
 </html>
