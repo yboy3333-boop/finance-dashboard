@@ -2072,5 +2072,91 @@ function exportReportImage(){
 
 changeMonth();
 </script>
+<div id="cloudLogin" style="position:fixed;inset:0;z-index:99999;background:#0f172a;display:flex;align-items:center;justify-content:center;padding:16px">
+  <div style="background:#1e293b;color:#f1f5f9;padding:24px;border-radius:12px;width:100%;max-width:340px;display:grid;gap:10px">
+    <b>เข้าสู่ระบบผู้ดูแลหมู่บ้าน</b>
+    <input id="cloudEmail" type="email" placeholder="อีเมล" autocomplete="username">
+    <input id="cloudPass" type="password" placeholder="รหัสผ่าน" autocomplete="current-password">
+    <button type="button" class="primary" id="cloudLoginBtn">เข้าสู่ระบบ</button>
+    <div id="cloudMsg" style="font-size:12px;color:#fca5a5"></div>
+  </div>
+</div>
+<div id="cloudBar" data-html2canvas-ignore style="position:fixed;right:10px;bottom:10px;z-index:99998;display:none;gap:8px;align-items:center;background:#1e293b;color:#f1f5f9;padding:6px 10px;border-radius:8px;font-size:12px">
+  <span id="cloudStatus"></span>
+  <button type="button" id="cloudSaveBtn">บันทึก</button>
+  <button type="button" id="cloudLogoutBtn">ออกจากระบบ</button>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+(() => {
+// ตั้งค่าการเชื่อมต่อ Supabase
+const SUPABASE_URL = 'https://kvirkgpilwmmxpklimhv.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_JyqfeNC05khJoQY5239h9g_8V8IyjSr';
+const $ = id => document.getElementById(id);
+if(!window.supabase){ $('cloudMsg').textContent = 'โหลดไลบรารี Supabase ไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วรีเฟรช'; return; }
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let ready = false, saving = false, version = 0, lastSaved = '';
+const snapshot = () => JSON.stringify({ db, waterDb, reserveExpensesDb, waterRate: $('waterRate').value });
+const status = t => $('cloudStatus').textContent = t;
+
+async function load(){
+  const { data, error } = await sb.from('app_state').select('data,version').eq('id', 1).maybeSingle();
+  if(error) throw error;
+  if(data){
+    db = data.data.db || {};
+    waterDb = data.data.waterDb || {};
+    reserveExpensesDb = data.data.reserveExpensesDb || {};
+    $('waterRate').value = data.data.waterRate;
+    version = data.version;
+    changeWaterMonth(); changeMonth(); switchView(1);
+    lastSaved = snapshot();
+  }
+  ready = true;
+  $('cloudLogin').style.display = 'none';
+  $('cloudBar').style.display = 'flex';
+  status(data ? 'โหลดข้อมูลแล้ว' : 'ยังไม่มีข้อมูลบนคลาวด์');
+  await save();
+}
+
+async function save(){
+  if(!ready || saving) return;
+  const now = snapshot();
+  if(now === lastSaved) return;
+  saving = true; status('กำลังบันทึก...');
+  try {
+    const row = { id: 1, data: JSON.parse(now), version: version + 1, updated_at: new Date().toISOString() };
+    const query = version === 0
+      ? sb.from('app_state').insert(row)
+      : sb.from('app_state').update(row).eq('id', 1).eq('version', version);
+    const { data, error } = await query.select('version');
+    if(error) throw error;
+    if(!data.length){ ready = false; status('⚠️ มีการแก้จากเครื่องอื่น กรุณาจดสิ่งที่เพิ่งแก้ แล้วรีเฟรช'); return; }
+    version = data[0].version; lastSaved = now;
+    status('✅ บันทึกแล้ว ' + new Date().toLocaleTimeString('th-TH'));
+  } catch(e) {
+    status('⚠️ บันทึกไม่สำเร็จ: ' + e.message);
+  } finally { saving = false; }
+}
+
+async function start(){
+  try { await load(); }
+  catch(e){ $('cloudMsg').textContent = 'โหลดข้อมูลไม่สำเร็จ: ' + e.message; }
+}
+
+$('cloudLoginBtn').onclick = async () => {
+  $('cloudMsg').textContent = '';
+  const { error } = await sb.auth.signInWithPassword({ email: $('cloudEmail').value.trim(), password: $('cloudPass').value });
+  if(error){ $('cloudMsg').textContent = 'เข้าสู่ระบบไม่สำเร็จ: ' + error.message; return; }
+  await start();
+};
+$('cloudPass').onkeydown = e => { if(e.key === 'Enter') $('cloudLoginBtn').click(); };
+$('cloudSaveBtn').onclick = save;
+$('cloudLogoutBtn').onclick = async () => { await save(); await sb.auth.signOut(); location.reload(); };
+setInterval(save, 3000);
+window.addEventListener('beforeunload', e => { if(version && snapshot() !== lastSaved){ e.preventDefault(); e.returnValue = ''; } });
+sb.auth.getSession().then(({ data }) => { if(data.session) start(); });
+})();
+</script>
 </body>
 </html>
