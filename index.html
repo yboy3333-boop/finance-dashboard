@@ -2244,5 +2244,65 @@ sb.auth.getSession().then(({ data }) => { if(data.session) start(); });
   setTimeout(load, 3000);
 })();
 </script>
+<script>
+(() => {
+  // ปุ่มยกเลิกสถานะ
+  const originalCell = renderPaymentStatusCell;
+  renderPaymentStatusCell = (record, idx) => originalCell(record, idx) +
+    (record.paymentStatus ? `<div><button type="button" onclick="cancelPaymentStatus(${idx})">ยกเลิกสถานะ</button></div>` : '');
+
+  window.cancelPaymentStatus = idx => {
+    const wKey = getWaterKeyFromBase();
+    const record = (waterDb[wKey] || [])[idx];
+    if(!record || !record.paymentStatus) return;
+    if(!confirm(`ยกเลิกสถานะ บ้าน ${record.houseNo} บิลเดือน ${formatMonthKey(wKey)} ?`)) return;
+    const wasPaid = record.paymentStatus === 'paid';
+    const receiptKey = record.paidInMonthKey || wKey;
+    const wasArrears = wasPaid && receiptKey !== wKey;
+    ['paidAt','paidInMonthKey','paidWaterAmount','paidTotalAmount'].forEach(k => delete record[k]);
+    if(wasArrears){ record.paymentStatus = 'unpaid'; }
+    else { delete record.paymentStatus; delete record.paymentSnapshot; }
+    const item = wasPaid && db[receiptKey] && db[receiptKey].incomes.find(i => i.isWaterLinked);
+    if(item) item.amount = calculateConfirmedWaterRevenue(receiptKey);
+    syncWaterRevenueToPattern1(receiptKey);
+    renderWaterTable();
+  };
+  renderWaterTable();
+
+  // เทียบสมุดบัญชี
+  const box = document.createElement('div');
+  box.style.cssText = 'border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0;display:grid;gap:6px';
+  box.innerHTML = '<b id="bankTitle"></b><div id="bankSystem"></div><label>ยอดเงินเข้าจากสมุดบัญชี (ของบิลที่เก็บเดือนนี้)</label><input id="bankIn" type="number" step="0.01"><div id="bankDiff"></div>';
+  const panel = document.querySelector('#view2Container .panel');
+  panel.insertBefore(box, panel.querySelector('.form-grid'));
+  const input = box.querySelector('#bankIn');
+  const set = (id, text) => box.querySelector(id).textContent = text;
+
+  function refresh(){
+    const key = getWaterKeyFromBase();
+    let total = 0;
+    Object.keys(waterDb).forEach(bill => (waterDb[bill] || []).forEach(r => {
+      if(r.paymentStatus === 'paid' && (r.paidInMonthKey || bill) === key) total += parseFloat(r.paidTotalAmount) || 0;
+    }));
+    const bank = db[key] ? db[key].bankIn : undefined;
+    set('#bankTitle', `📒 เทียบสมุดบัญชี เดือน ${formatMonthKey(key)}`);
+    set('#bankSystem', `ยอดที่ยืนยันรับในระบบ: ฿${formatMoney(total)}`);
+    if(document.activeElement !== input) input.value = bank ?? '';
+    if(bank === undefined) return set('#bankDiff', 'ยังไม่ได้กรอกยอดจากสมุด');
+    const diff = Math.round((bank - total) * 100) / 100;
+    set('#bankDiff', diff === 0 ? '✅ ยอดตรงกัน'
+      : diff > 0 ? `⚠️ สมุดมากกว่าระบบ ฿${formatMoney(diff)} (อาจมีคนโอนแล้วยังไม่ส่งสลิป)`
+      : `⚠️ ระบบมากกว่าสมุด ฿${formatMoney(-diff)} (ตรวจสลิปหรือสถานะที่กดผิด)`);
+  }
+
+  input.onchange = () => {
+    const key = getWaterKeyFromBase();
+    if(!db[key]) db[key] = { endingBalance: 0, incomes: JSON.parse(JSON.stringify(defaultIncomes)), expenses: JSON.parse(JSON.stringify(defaultExpenses)) };
+    if(input.value === '') delete db[key].bankIn; else db[key].bankIn = parseFloat(input.value);
+    input.blur(); refresh();
+  };
+  setInterval(refresh, 1000);
+})();
+</script>
 </body>
 </html>
