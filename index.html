@@ -2153,9 +2153,95 @@ $('cloudLoginBtn').onclick = async () => {
 $('cloudPass').onkeydown = e => { if(e.key === 'Enter') $('cloudLoginBtn').click(); };
 $('cloudSaveBtn').onclick = save;
 $('cloudLogoutBtn').onclick = async () => { await save(); await sb.auth.signOut(); location.reload(); };
+window.cloudSync = { sb, save, isReady: () => ready, isSaved: () => ready && snapshot() === lastSaved };
 setInterval(save, 3000);
 window.addEventListener('beforeunload', e => { if(version && snapshot() !== lastSaved){ e.preventDefault(); e.returnValue = ''; } });
 sb.auth.getSession().then(({ data }) => { if(data.session) start(); });
+})();
+</script>
+<script>
+(() => {
+  const box = document.createElement('div');
+  box.style.cssText = 'border:1px solid var(--warning);border-radius:10px;padding:12px;margin:10px 0';
+  box.innerHTML = '<b>🔔 สลิปรอตรวจ <span id="slipCount"></span></b> <button type="button" id="slipReload">รีเฟรช</button><div id="slipList" style="display:grid;gap:8px;margin-top:8px"></div>';
+  const panel = document.querySelector('#view2Container .panel');
+  panel.insertBefore(box, panel.querySelector('.form-grid'));
+  const list = box.querySelector('#slipList');
+  const el = (tag, text) => Object.assign(document.createElement(tag), { textContent: text || '' });
+
+  async function load(){
+    const cloud = window.cloudSync;
+    if(!cloud || !cloud.isReady()) return;
+    if(list.contains(document.activeElement)) return;
+    const { data, error } = await cloud.sb.from('slips').select('*').eq('status','pending').order('created_at');
+    if(error){ list.textContent = 'โหลดสลิปไม่สำเร็จ: ' + error.message; return; }
+    const rows = await Promise.all(data.map(async slip => {
+      const signed = await cloud.sb.storage.from('slips').createSignedUrl(slip.image_path, 3600);
+      const row = el('div');
+      row.style.cssText = 'display:flex;gap:10px;align-items:center;flex-wrap:wrap';
+      if(signed.data){
+        const link = el('a'); link.href = signed.data.signedUrl; link.target = '_blank';
+        const img = el('img'); img.src = signed.data.signedUrl; img.alt = 'สลิป'; img.style.height = '90px';
+        link.append(img); row.append(link);
+      } else row.append(el('span','เปิดรูปไม่ได้'));
+      const house = el('input'); house.value = slip.house_no || ''; house.placeholder = 'บ้านเลขที่'; house.style.width = '110px';
+      const ok = el('button','ยืนยันชำระ'); ok.type = 'button'; ok.onclick = () => approve(slip, house.value.trim());
+      const no = el('button','ไม่ถูกต้อง'); no.type = 'button'; no.onclick = () => reject(slip);
+      row.append(el('span', new Date(slip.created_at).toLocaleString('th-TH')), house, ok, no);
+      return row;
+    }));
+    box.querySelector('#slipCount').textContent = `(${data.length})`;
+    list.replaceChildren(...rows);
+  }
+
+  async function close(slip, status, houseNo){
+    const { error } = await window.cloudSync.sb.from('slips').update({ status, house_no: houseNo }).eq('id', slip.id);
+    if(error) alert('อัปเดตสลิปไม่สำเร็จ: ' + error.message);
+    document.activeElement.blur();
+    await load();
+  }
+
+  async function reject(slip){
+    if(confirm('ยืนยันว่าสลิปนี้ไม่ถูกต้อง?')) await close(slip, 'rejected', slip.house_no);
+  }
+
+  async function approve(slip, typed){
+    const cloud = window.cloudSync;
+    const wKey = getWaterKeyFromBase();
+    const records = waterDb[wKey] || [];
+    const record = records.find(r => String(r.houseNo).toLowerCase() === typed.toLowerCase());
+    if(!record){ alert('ไม่พบบ้านเลขที่นี้ในเดือนที่เลือก'); return; }
+    const houseNo = String(record.houseNo);
+    if(record.paymentStatus === 'paid'){
+      if(!confirm(`บ้าน ${houseNo} เดือน ${formatMonthKey(wKey)} ชำระแล้ว\nปิดสลิปใบนี้โดยไม่บันทึกเงินซ้ำ?`)) return;
+    } else {
+      const receiptMonthKey = getSelectedAccountingMonthKey();
+      if(receiptMonthKey !== wKey){ alert('เดือนบัญชีและเดือนบริหารค่าใช้จ่ายไม่ตรงกัน กรุณาเลือกเดือนเดียวกันก่อน'); return; }
+      const snap = record.paymentStatus === 'unpaid'
+        ? getArrearsSnapshot(record, wKey)
+        : calculateWaterBillSnapshot(record, parseFloat(document.getElementById('waterRate').value) || 0);
+      if(!confirm(`บ้าน ${houseNo} บิลเดือน ${formatMonthKey(wKey)}\nยอดในบิล ฿${formatMoney(snap.totalAmount)}\n\nตรวจยอดและบัญชีผู้รับบนสลิปแล้วใช่ไหม?`)) return;
+      record.paymentSnapshot = snap;
+      record.paymentStatus = 'paid';
+      record.paidAt = new Date().toISOString();
+      record.paidInMonthKey = receiptMonthKey;
+      record.paidWaterAmount = parseFloat(snap.waterAmount) || 0;
+      record.paidTotalAmount = parseFloat(snap.totalAmount) || 0;
+      syncWaterRevenueToPattern1(receiptMonthKey);
+      renderWaterTable();
+    }
+    for(let i = 0; i < 10 && !cloud.isSaved(); i++){ await cloud.save(); await new Promise(r => setTimeout(r, 500)); }
+    if(!cloud.isSaved()){ alert('ยังบันทึกข้อมูลไม่สำเร็จ สลิปจะยังอยู่ในรายการรอตรวจ'); return; }
+    if(slip.line_user_id && confirm(`ให้จำว่า LINE ที่ส่งสลิปนี้คือบ้าน ${houseNo} ใช่ไหม?`)){
+      const { error } = await cloud.sb.from('line_members').upsert({ line_user_id: slip.line_user_id, house_no: houseNo, verified: true });
+      if(error) alert('บันทึกข้อมูลบ้านไม่สำเร็จ: ' + error.message);
+    }
+    await close(slip, 'approved', houseNo);
+  }
+
+  box.querySelector('#slipReload').onclick = e => { e.target.blur(); load(); };
+  setInterval(load, 15000);
+  setTimeout(load, 3000);
 })();
 </script>
 </body>
