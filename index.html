@@ -2232,10 +2232,6 @@ sb.auth.getSession().then(({ data }) => { if(data.session) start(); });
     }
     for(let i = 0; i < 10 && !cloud.isSaved(); i++){ await cloud.save(); await new Promise(r => setTimeout(r, 500)); }
     if(!cloud.isSaved()){ alert('ยังบันทึกข้อมูลไม่สำเร็จ สลิปจะยังอยู่ในรายการรอตรวจ'); return; }
-    if(slip.line_user_id && confirm(`ให้จำว่า LINE ที่ส่งสลิปนี้คือบ้าน ${houseNo} ใช่ไหม?`)){
-      const { error } = await cloud.sb.from('line_members').upsert({ line_user_id: slip.line_user_id, house_no: houseNo, verified: true });
-      if(error) alert('บันทึกข้อมูลบ้านไม่สำเร็จ: ' + error.message);
-    }
     await close(slip, 'approved', houseNo);
   }
 
@@ -2321,7 +2317,8 @@ function parseSlip(text){
 (() => {
   const list = document.getElementById('slipList');
   const cache = {};
-  let worker;
+  let worker, queue = Promise.resolve();
+  const tried = new Set();
 
   function show(row, out, r){
     const house = row.querySelector('input').value.trim().toLowerCase();
@@ -2356,6 +2353,7 @@ function parseSlip(text){
       };
       row.append(btn, out);
       if(cache[key]) show(row, out, cache[key]);
+      else if(!tried.has(key)){ tried.add(key); queue = queue.then(() => btn.onclick()); }
     }
   }
   new MutationObserver(decorate).observe(list, { childList:true });
@@ -2448,6 +2446,27 @@ function parseSlip(text){
     msg.textContent = '✅ บันทึกรูปแล้ว'; shown = ''; refresh();
   };
   setInterval(refresh, 1500);
+})();
+</script>
+<script>
+(() => {
+  // ลบรูปสลิปที่ตรวจแล้วและเก่ากว่า 2 เดือน
+  let done = false;
+  async function clean(){
+    const cloud = window.cloudSync;
+    if(done || !cloud || !cloud.isReady()) return;
+    done = true;
+    const cutoff = new Date(); cutoff.setMonth(cutoff.getMonth() - 2);
+    const { data, error } = await cloud.sb.from('slips').select('id,image_path')
+      .neq('status','pending').not('image_path','is',null).lt('created_at', cutoff.toISOString()).limit(100);
+    if(error || !data.length) return;
+    const removed = await cloud.sb.storage.from('slips').remove(data.map(s => s.image_path));
+    if(removed.error){ console.error(removed.error); return; }
+    const gone = new Set(removed.data.map(f => f.name));
+    const ids = data.filter(s => gone.has(s.image_path)).map(s => s.id);
+    if(ids.length) await cloud.sb.from('slips').update({ image_path: null }).in('id', ids);
+  }
+  setInterval(clean, 5000);
 })();
 </script>
 </body>
