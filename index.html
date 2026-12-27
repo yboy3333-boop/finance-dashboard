@@ -2304,5 +2304,151 @@ sb.auth.getSession().then(({ data }) => { if(data.session) start(); });
   setInterval(refresh, 1000);
 })();
 </script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<script>
+function parseSlip(text){
+  const lines = text.split('\n').map(l => l.replace(/[\s,]/g,'')).filter(Boolean);
+  const money = s => (s.match(/\d+\.\d{2}(?!\d)/g) || []).map(Number).filter(n => n > 0);
+  let amount = null;
+  const at = lines.findIndex(l => /จ.{0,2}นวน|ยอด|amount/i.test(l));
+  if(at >= 0) amount = money(lines.slice(at, at + 3).join(' '))[0] ?? null;
+  if(amount === null){ const all = money(lines.join(' ')); if(all.length) amount = Math.max(...all); }
+  const all = lines.join(' ');
+  const d = all.match(/\d{1,2}(ม\.?ค|ก\.?พ|มี\.?ค|เม\.?ย|พ\.?ค|มิ\.?ย|ก\.?ค|ส\.?ค|ก\.?ย|ต\.?ค|พ\.?ย|ธ\.?ค)\.?(25\d{2}|\d{2})/)
+    || all.match(/\d{1,2}\/\d{1,2}\/(25\d{2}|20\d{2}|\d{2})/);
+  return { amount, date: d ? d[0] : null };
+}
+(() => {
+  const list = document.getElementById('slipList');
+  const cache = {};
+  let worker;
+
+  function show(row, out, r){
+    const house = row.querySelector('input').value.trim().toLowerCase();
+    const wKey = getWaterKeyFromBase();
+    const rec = (waterDb[wKey] || []).find(x => String(x.houseNo).toLowerCase() === house);
+    let text = `อ่านได้: ${r.amount === null ? 'ไม่พบยอด' : '฿' + formatMoney(r.amount)} · วันที่ ${r.date || 'ไม่พบ'}`;
+    if(rec && r.amount !== null){
+      const bill = calculateWaterBillSnapshot(rec, parseFloat(document.getElementById('waterRate').value) || 0).totalAmount;
+      const diff = Math.round((r.amount - bill) * 100) / 100;
+      text += ` · บิล ฿${formatMoney(bill)} ${diff === 0 ? '✅ ตรง' : diff > 0 ? '⚠️ เกิน ฿' + formatMoney(diff) : '⚠️ ขาด ฿' + formatMoney(-diff)}`;
+    }
+    out.textContent = text;
+  }
+
+  function decorate(){
+    for(const row of list.children){
+      const img = row.querySelector('img');
+      if(!img || row.querySelector('.ocr')) continue;
+      const key = new URL(img.src).pathname;
+      const btn = Object.assign(document.createElement('button'), { type:'button', textContent:'อ่านสลิป', className:'ocr' });
+      const out = document.createElement('div'); out.style.width = '100%';
+      btn.onclick = async () => {
+        btn.disabled = true; out.textContent = 'กำลังอ่าน... (ครั้งแรกจะช้า)';
+        try {
+          worker = worker || await Tesseract.createWorker(['tha','eng']);
+          const { data } = await worker.recognize(img.src);
+          cache[key] = parseSlip(data.text);
+          const live = [...list.children].find(x => x.querySelector('img') && new URL(x.querySelector('img').src).pathname === key);
+          if(live) show(live, live.lastElementChild, cache[key]);
+        } catch(e) { out.textContent = 'อ่านไม่สำเร็จ: ' + (e.message || e); }
+        btn.disabled = false; btn.blur();
+      };
+      row.append(btn, out);
+      if(cache[key]) show(row, out, cache[key]);
+    }
+  }
+  new MutationObserver(decorate).observe(list, { childList:true });
+  decorate();
+})();
+</script>
+<script>
+(() => {
+  const el = (tag, props) => Object.assign(document.createElement(tag), props || {});
+  const storage = () => window.cloudSync.sb.storage.from('passbooks');
+  const ready = () => window.cloudSync && window.cloudSync.isReady();
+
+  const pop = el('div');
+  pop.style.cssText = 'position:fixed;inset:0;z-index:99997;background:rgba(0,0,0,.9);display:none;align-items:center;justify-content:center;padding:16px';
+  const big = el('img', { alt:'สมุดบัญชี' }); big.style.cssText = 'max-width:100%;max-height:100%';
+  const shut = el('button', { type:'button', textContent:'✕ ปิด' }); shut.style.cssText = 'position:absolute;top:12px;right:12px';
+  pop.append(big, shut); pop.onclick = e => { if(e.target !== big) pop.style.display = 'none'; };
+  document.body.append(pop);
+
+  const panel = title => {
+    const p = el('div', { className:'panel' });
+    p.append(el('h2', { textContent:title }));
+    const grid = el('div'); grid.style.cssText = 'display:flex;gap:12px;flex-wrap:wrap';
+    p.append(grid);
+    return [p, grid];
+  };
+  const [main, mainGrid] = panel('🏦 รูปสมุดบัญชีประจำเดือน');
+  const file = el('input', { type:'file', accept:'image/*' });
+  const msg = el('div');
+  main.append(file, msg);
+  document.getElementById('view1Container').append(main);
+  const [lib, libGrid] = panel('🏦 รูปสมุดบัญชีทุกเดือน');
+  document.getElementById('view5Container').append(lib);
+
+  async function cards(month, canDelete){
+    const { data, error } = await storage().list(month, { sortBy:{ column:'name', order:'asc' } });
+    if(error) throw error;
+    return Promise.all(data.map(async f => {
+      const path = `${month}/${f.name}`;
+      const signed = await storage().createSignedUrl(path, 3600);
+      if(signed.error) throw signed.error;
+      const card = el('div'); card.style.cssText = 'display:grid;gap:4px;text-align:center';
+      const img = el('img', { src:signed.data.signedUrl, alt:'สมุดบัญชี' });
+      img.style.cssText = 'height:130px;cursor:pointer;border-radius:8px';
+      img.onclick = () => { big.src = img.src; pop.style.display = 'flex'; };
+      card.append(img, el('span', { textContent:formatMonthKey(month) }));
+      if(canDelete){
+        const del = el('button', { type:'button', textContent:'ลบรูป' });
+        del.onclick = async () => {
+          if(!confirm('ลบรูปนี้?')) return;
+          const r = await storage().remove([path]);
+          if(r.error) alert('ลบไม่สำเร็จ: ' + r.error.message);
+          shown = ''; refresh();
+        };
+        card.append(del);
+      }
+      return card;
+    }));
+  }
+
+  let shown = '';
+  async function refresh(){
+    if(!ready()) return;
+    const inLib = document.getElementById('view5Container').style.display !== 'none';
+    const now = getCurrentKey() + inLib;
+    if(now === shown) return;
+    shown = now;
+    try {
+      mainGrid.replaceChildren(...await cards(getCurrentKey(), true));
+      if(inLib){
+        const { data, error } = await storage().list('');
+        if(error) throw error;
+        const all = await Promise.all(data.map(d => d.name).sort().reverse().map(m => cards(m, false)));
+        libGrid.replaceChildren(...all.flat());
+      }
+      msg.textContent = '';
+    } catch(e) { msg.textContent = 'โหลดรูปไม่สำเร็จ: ' + e.message; }
+  }
+
+  file.onchange = async () => {
+    const f = file.files[0];
+    if(!f || !ready()) return;
+    const month = getCurrentKey();
+    if(!confirm(`บันทึกรูปนี้เป็นของเดือน ${formatMonthKey(month)} ?`)){ file.value = ''; return; }
+    msg.textContent = 'กำลังอัปโหลด...';
+    const ext = (f.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g,'');
+    const { error } = await storage().upload(`${month}/${Date.now()}.${ext}`, f, { contentType:f.type });
+    file.value = '';
+    if(error){ msg.textContent = 'อัปโหลดไม่สำเร็จ: ' + error.message; return; }
+    msg.textContent = '✅ บันทึกรูปแล้ว'; shown = ''; refresh();
+  };
+  setInterval(refresh, 1500);
+})();
+</script>
 </body>
 </html>
