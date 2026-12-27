@@ -2439,8 +2439,9 @@ function parseSlip(text){
     const month = getCurrentKey();
     if(!confirm(`บันทึกรูปนี้เป็นของเดือน ${formatMonthKey(month)} ?`)){ file.value = ''; return; }
     msg.textContent = 'กำลังอัปโหลด...';
-    const ext = (f.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g,'');
-    const { error } = await storage().upload(`${month}/${Date.now()}.${ext}`, f, { contentType:f.type });
+    let small;
+    try { small = await shrinkImage(f); } catch(e) { msg.textContent = 'เปิดรูปนี้ไม่ได้ ลองใช้ไฟล์ JPG หรือ PNG'; file.value = ''; return; }
+    const { error } = await storage().upload(`${month}/${Date.now()}.jpg`, small, { contentType:'image/jpeg' });
     file.value = '';
     if(error){ msg.textContent = 'อัปโหลดไม่สำเร็จ: ' + error.message; return; }
     msg.textContent = '✅ บันทึกรูปแล้ว'; shown = ''; refresh();
@@ -2467,6 +2468,101 @@ function parseSlip(text){
     if(ids.length) await cloud.sb.from('slips').update({ image_path: null }).in('id', ids);
   }
   setInterval(clean, 5000);
+})();
+</script>
+<script>
+// ย่อรูปก่อนเก็บ (ด้านยาวไม่เกิน 1600 พิกเซล)
+async function shrinkImage(file){
+  const bmp = await createImageBitmap(file, { imageOrientation:'from-image' });
+  const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas');
+  c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+  g.drawImage(bmp, 0, 0, c.width, c.height);
+  const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.8));
+  if(!blob) throw new Error('ย่อรูปไม่สำเร็จ');
+  return blob;
+}
+(() => {
+  const bucket = () => window.cloudSync.sb.storage.from('receipts');
+  const signed = async path => {
+    const { data, error } = await bucket().createSignedUrl(path, 3600);
+    if(error) throw error;
+    return data.signedUrl;
+  };
+
+  const pop = document.createElement('div');
+  pop.style.cssText = 'position:fixed;inset:0;z-index:99997;background:rgba(0,0,0,.9);display:none;align-items:center;justify-content:center;padding:16px';
+  const big = document.createElement('img'); big.style.cssText = 'max-width:100%;max-height:100%';
+  const shut = document.createElement('button'); shut.type = 'button'; shut.textContent = '✕ ปิด'; shut.style.cssText = 'position:absolute;top:12px;right:12px';
+  pop.append(big, shut); pop.onclick = e => { if(e.target !== big) pop.style.display = 'none'; };
+  document.body.append(pop);
+
+  const box = document.createElement('div');
+  box.innerHTML = '<label style="font-weight:bold">📷 เลือกรูปจากเครื่อง (ไม่ต้องใช้ลิงก์)</label><input type="file" accept="image/*"><div style="font-size:12px"></div>';
+  box.style.cssText = 'display:grid;gap:6px;margin:8px 0';
+  const list = document.getElementById('attachmentExistingList');
+  list.parentNode.insertBefore(box, list);
+  const file = box.querySelector('input'), msg = box.lastElementChild;
+
+  file.onchange = async () => {
+    const f = file.files[0];
+    if(!f) return;
+    const key = activeReserveAttachmentKey;
+    const item = (reserveExpensesDb[key] || [])[activeReserveAttachmentIndex];
+    const title = document.getElementById('attachmentTitle').value.trim();
+    if(!item || !window.cloudSync || !window.cloudSync.isReady()){ file.value = ''; msg.textContent = 'ยังบันทึกไม่ได้ กรุณาล็อกอินใหม่'; return; }
+    if(!title){ file.value = ''; alert('กรุณากรอกชื่อหลักฐานก่อนเลือกรูป'); return; }
+    msg.textContent = 'กำลังอัปโหลด...';
+    try {
+      const path = `${key}/${Date.now()}.jpg`;
+      const { error } = await bucket().upload(path, await shrinkImage(f), { contentType:'image/jpeg' });
+      if(error) throw error;
+      if(!Array.isArray(item.documents)) item.documents = [];
+      item.documents.push({ title, type:'image', storagePath:path, driveUrl:'supabase:' + path, driveFileId:'',
+        note:document.getElementById('attachmentNote').value.trim(), addedAt:new Date().toISOString() });
+      renderReserveAttachmentList(); renderReserveManagement();
+      document.getElementById('attachmentTitle').value = '';
+      document.getElementById('attachmentNote').value = '';
+      msg.textContent = '✅ แนบรูปแล้ว';
+      await window.cloudSync.save();
+    } catch(e) { msg.textContent = 'แนบรูปไม่สำเร็จ: ' + e.message; }
+    file.value = '';
+  };
+
+  const preview = openDocumentPreview;
+  openDocumentPreview = async (key, i, d) => {
+    const doc = getReserveAttachment(key, i, d);
+    if(!doc || !doc.storagePath) return preview(key, i, d);
+    try { big.src = await signed(doc.storagePath); pop.style.display = 'flex'; }
+    catch(e) { alert('เปิดรูปไม่สำเร็จ: ' + e.message); }
+  };
+
+  const library = renderDocumentLibrary;
+  renderDocumentLibrary = () => {
+    library();
+    const root = document.getElementById('documentLibraryContainer');
+    root.querySelectorAll('a[href^="supabase:"]').forEach(async a => {
+      const path = a.getAttribute('href').slice(9);
+      const card = a.closest('.doc-library-card');
+      a.remove();
+      try {
+        const img = document.createElement('img'); img.src = await signed(path); img.alt = 'หลักฐาน';
+        card.querySelector('.doc-library-thumb').replaceChildren(img);
+      } catch(e) { console.error(e); }
+    });
+  };
+
+  const remove = removeReserveAttachment;
+  removeReserveAttachment = async index => {
+    const item = (reserveExpensesDb[activeReserveAttachmentKey] || [])[activeReserveAttachmentIndex];
+    const doc = item && item.documents && item.documents[index];
+    remove(index);
+    if(doc && doc.storagePath && !item.documents.includes(doc)){
+      const { error } = await bucket().remove([doc.storagePath]);
+      if(error) console.error(error);
+    }
+  };
 })();
 </script>
 </body>
