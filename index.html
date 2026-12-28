@@ -2331,8 +2331,18 @@ function parseSlip(text){
 
   function show(row, out, r){
     const house = row.querySelector('input').value.trim().toLowerCase();
-    const key = billCycleKey(row.dataset.sent);
-    const rec = (waterDb[key] || []).find(x => String(x.houseNo).toLowerCase() === house);
+    let key = billCycleKey(row.dataset.sent);
+    const findRec = k => (waterDb[k] || []).find(x => String(x.houseNo).toLowerCase() === house);
+    let rec = findRec(key);
+    // บิลรอบนี้ชำระแล้ว: ใช้บิลถัดไปที่จดมิเตอร์แล้วและยังไม่ชำระ
+    if(rec && rec.paymentStatus === 'paid'){
+      const rate = parseFloat(document.getElementById('waterRate').value) || 0;
+      const next = Object.keys(waterDb).filter(k => k > key).sort().find(k => {
+        const x = findRec(k);
+        return x && x.paymentStatus !== 'paid' && parseFloat(calculateWaterBillSnapshot(x, rate).waterAmount) > 0;
+      });
+      if(next){ key = next; rec = findRec(next); }
+    }
     let text = `อ่านได้: ${r.amount === null ? 'ไม่พบยอด' : '฿' + formatMoney(r.amount)} · วันที่ ${r.date || 'ไม่พบ'}`;
     if(rec && r.amount !== null){
       const bill = calculateWaterBillSnapshot(rec, parseFloat(document.getElementById('waterRate').value) || 0).totalAmount;
