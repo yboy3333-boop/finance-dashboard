@@ -2179,6 +2179,7 @@ sb.auth.getSession().then(({ data }) => { if(data.session) start(); });
       const signed = await cloud.sb.storage.from('slips').createSignedUrl(slip.image_path, 3600);
       const row = el('div');
       row.style.cssText = 'display:flex;gap:10px;align-items:center;flex-wrap:wrap';
+      row.dataset.sent = slip.created_at;
       if(signed.data){
         const link = el('a'); link.href = signed.data.signedUrl; link.target = '_blank';
         const img = el('img'); img.src = signed.data.signedUrl; img.alt = 'สลิป'; img.style.height = '90px';
@@ -2212,6 +2213,8 @@ sb.auth.getSession().then(({ data }) => { if(data.session) start(); });
     const record = records.find(r => String(r.houseNo).toLowerCase() === typed.toLowerCase());
     if(!record){ alert('ไม่พบบ้านเลขที่นี้ในเดือนที่เลือก'); return; }
     const houseNo = String(record.houseNo);
+    const cycle = billCycleKey(slip.created_at);
+    if(cycle !== wKey && !confirm(`สลิปนี้อยู่ในรอบบิล ${formatMonthKey(cycle)}\nแต่หน้าเลือกบิล ${formatMonthKey(wKey)}\n\nกด OK ถ้าต้องการบันทึกเป็น ${formatMonthKey(wKey)}`)) return;
     if(record.paymentStatus === 'paid'){
       if(!confirm(`บ้าน ${houseNo} เดือน ${formatMonthKey(wKey)} ชำระแล้ว\nปิดสลิปใบนี้โดยไม่บันทึกเงินซ้ำ?`)) return;
     } else {
@@ -2302,6 +2305,12 @@ sb.auth.getSession().then(({ data }) => { if(data.session) start(); });
 </script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
 <script>
+// รอบเก็บเงิน: บิลเดือน M เก็บตั้งแต่วันที่ 21 เดือน M ถึงวันที่ 20 เดือนถัดไป
+function billCycleKey(sent){
+  const d = new Date(sent);
+  if(d.getDate() <= 20) d.setMonth(d.getMonth() - 1, 1);
+  return `${d.getFullYear() + 543}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
 function parseSlip(text){
   const lines = text.split('\n').map(l => l.replace(/[\s,]/g,'')).filter(Boolean);
   const money = s => (s.match(/\d+\.\d{2}(?!\d)/g) || []).map(Number).filter(n => n > 0);
@@ -2322,14 +2331,18 @@ function parseSlip(text){
 
   function show(row, out, r){
     const house = row.querySelector('input').value.trim().toLowerCase();
-    const wKey = getWaterKeyFromBase();
-    const rec = (waterDb[wKey] || []).find(x => String(x.houseNo).toLowerCase() === house);
+    const key = billCycleKey(row.dataset.sent);
+    const rec = (waterDb[key] || []).find(x => String(x.houseNo).toLowerCase() === house);
     let text = `อ่านได้: ${r.amount === null ? 'ไม่พบยอด' : '฿' + formatMoney(r.amount)} · วันที่ ${r.date || 'ไม่พบ'}`;
     if(rec && r.amount !== null){
       const bill = calculateWaterBillSnapshot(rec, parseFloat(document.getElementById('waterRate').value) || 0).totalAmount;
       const diff = Math.round((r.amount - bill) * 100) / 100;
-      text += ` · บิล ฿${formatMoney(bill)} ${diff === 0 ? '✅ ตรง' : diff > 0 ? '⚠️ เกิน ฿' + formatMoney(diff) : '⚠️ ขาด ฿' + formatMoney(-diff)}`;
+      text += ` · บิลเดือน ${formatMonthKey(key)} ฿${formatMoney(bill)} ${diff === 0 ? '✅ ตรง' : diff > 0 ? '⚠️ เกิน ฿' + formatMoney(diff) : '⚠️ ขาด ฿' + formatMoney(-diff)}`;
     }
+    else if(house && !rec) text += ` · ยังไม่มีบิลเดือน ${formatMonthKey(key)} ของบ้านนี้`;
+    if(rec && rec.paymentStatus === 'paid') text += ' (บิลนี้ชำระแล้ว)';
+    const owed = Object.keys(waterDb).filter(k => k < key && (waterDb[k] || []).some(x => String(x.houseNo).toLowerCase() === house && x.paymentStatus === 'unpaid'));
+    if(owed.length) text += ` · ⚠️ มีค้างเก่า ${owed.sort().map(formatMonthKey).join(', ')}`;
     out.textContent = text;
   }
 
