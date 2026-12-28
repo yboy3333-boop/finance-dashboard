@@ -2588,7 +2588,7 @@ async function shrinkImage(file){
   box.append(el('b','📤 ส่งใบแจ้งหนี้ทาง LINE '), btn('รีเฟรช', e => { e.target.blur(); load(); }), list);
   const panel = document.querySelector('#view2Container .panel');
   panel.insertBefore(box, panel.querySelector('.form-grid'));
-  let loaded = false;
+  let loaded = false, foldOpen = false;
 
   async function load(){
     const cloud = window.cloudSync;
@@ -2615,6 +2615,19 @@ async function shrinkImage(file){
       return row;
     }));
     if(!data.length) list.textContent = 'ยังไม่มีรายการ ให้พิมพ์บ้านเลขที่ใน LINE หมู่บ้านก่อน';
+    else {
+      // บ้านที่ยืนยันแล้วรวมไว้ในหัวข้อพับได้ บ้านที่รอยืนยันยังแสดงด้านบน
+      const rows = [...list.children];
+      const done = data.map((c, i) => [c, rows[i]]).filter(x => x[0].verified)
+        .sort((a, b) => a[0].house_no.localeCompare(b[0].house_no, 'th', { numeric:true }));
+      const fold = el('details'); fold.open = foldOpen;
+      fold.ontoggle = () => foldOpen = fold.open;
+      const head = el('summary', `ยืนยันแล้ว ${done.length} รายการ (กดเพื่อเปิด/ปิด)`);
+      head.style.cssText = 'cursor:pointer;font-weight:bold;padding:10px 0';
+      const inner = el('div'); inner.style.cssText = 'display:grid;gap:12px';
+      inner.append(...done.map(x => x[1])); fold.append(head, inner);
+      list.replaceChildren(...rows.filter((r, i) => !data[i].verified), fold);
+    }
   }
 
   async function sendBill(c, button){
@@ -2708,5 +2721,25 @@ body{background:linear-gradient(165deg,#0b2233 0%,#123f4a 55%,#1c3b2e 100%) fixe
 @media(prefers-reduced-motion:reduce){#water i{animation:none}}
 </style>
 <div id="water" aria-hidden="true" data-html2canvas-ignore><i></i><i></i><i></i></div>
+<style>@media(max-width:768px){#view2Container .panel .form-grid{grid-template-columns:1fr!important}}</style>
+<script>
+(() => {
+  // ค้นหาบ้านในตารางค่าน้ำ
+  const wrap = document.querySelector('#view2Container .table-wrap');
+  const input = Object.assign(document.createElement('input'), { type:'search', id:'houseSearch', inputMode:'numeric', placeholder:'🔍 พิมพ์เลขบ้าน เช่น 27' });
+  input.style.cssText = 'width:100%;margin:8px 0;padding:12px;font-size:18px';
+  wrap.closest('.panel').firstElementChild.after(input);
+  function filter(){
+    const q = input.value.trim().toLowerCase();
+    const rows = [...wrap.querySelectorAll('tbody tr')]
+      .map(tr => [tr, (tr.cells[0]?.textContent || '').replace('บ้านเลขที่', '').trim().toLowerCase()]);
+    const exact = rows.some(r => r[1] === q);
+    rows.forEach(([tr, house]) => tr.style.display = !q || (exact ? house === q : house.startsWith(q)) ? '' : 'none');
+  }
+  input.oninput = filter;
+  const render = renderWaterTable;
+  renderWaterTable = (...args) => { render(...args); filter(); };
+})();
+</script>
 </body>
 </html>
