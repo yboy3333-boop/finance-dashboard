@@ -2213,8 +2213,6 @@ sb.auth.getSession().then(({ data }) => { if(data.session) start(); });
     const record = records.find(r => String(r.houseNo).toLowerCase() === typed.toLowerCase());
     if(!record){ alert('ไม่พบบ้านเลขที่นี้ในเดือนที่เลือก'); return; }
     const houseNo = String(record.houseNo);
-    const cycle = billCycleKey(slip.created_at);
-    if(cycle !== wKey && !confirm(`สลิปนี้อยู่ในรอบบิล ${formatMonthKey(cycle)}\nแต่หน้าเลือกบิล ${formatMonthKey(wKey)}\n\nกด OK ถ้าต้องการบันทึกเป็น ${formatMonthKey(wKey)}`)) return;
     if(record.paymentStatus === 'paid'){
       if(!confirm(`บ้าน ${houseNo} เดือน ${formatMonthKey(wKey)} ชำระแล้ว\nปิดสลิปใบนี้โดยไม่บันทึกเงินซ้ำ?`)) return;
     } else {
@@ -2331,18 +2329,8 @@ function parseSlip(text){
 
   function show(row, out, r){
     const house = row.querySelector('input').value.trim().toLowerCase();
-    let key = billCycleKey(row.dataset.sent);
-    const findRec = k => (waterDb[k] || []).find(x => String(x.houseNo).toLowerCase() === house);
-    let rec = findRec(key);
-    // บิลรอบนี้ชำระแล้ว: ใช้บิลถัดไปที่จดมิเตอร์แล้วและยังไม่ชำระ
-    if(rec && rec.paymentStatus === 'paid'){
-      const rate = parseFloat(document.getElementById('waterRate').value) || 0;
-      const next = Object.keys(waterDb).filter(k => k > key).sort().find(k => {
-        const x = findRec(k);
-        return x && x.paymentStatus !== 'paid' && parseFloat(calculateWaterBillSnapshot(x, rate).waterAmount) > 0;
-      });
-      if(next){ key = next; rec = findRec(next); }
-    }
+    const key = getWaterKeyFromBase();
+    const rec = (waterDb[key] || []).find(x => String(x.houseNo).toLowerCase() === house);
     let text = `อ่านได้: ${r.amount === null ? 'ไม่พบยอด' : '฿' + formatMoney(r.amount)} · วันที่ ${r.date || 'ไม่พบ'}`;
     if(rec && r.amount !== null){
       const bill = calculateWaterBillSnapshot(rec, parseFloat(document.getElementById('waterRate').value) || 0).totalAmount;
@@ -2380,6 +2368,8 @@ function parseSlip(text){
     }
   }
   new MutationObserver(decorate).observe(list, { childList:true });
+  // เปลี่ยนเดือนแล้วคำนวณผลเทียบใหม่ทันที
+  document.querySelector('#view2Container .panel .form-grid').addEventListener('change', () => setTimeout(() => document.getElementById('slipReload').click(), 100));
   decorate();
 })();
 </script>
