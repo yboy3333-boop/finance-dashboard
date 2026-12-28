@@ -2565,5 +2565,90 @@ async function shrinkImage(file){
   };
 })();
 </script>
+<script>
+(() => {
+  const el = (t, text) => Object.assign(document.createElement(t), { textContent:text || '' });
+  const btn = (text, fn) => { const b = el('button', text); b.type = 'button'; b.onclick = fn; return b; };
+  const box = el('div');
+  box.style.cssText = 'border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0';
+  const list = el('div'); list.style.cssText = 'display:grid;gap:8px;margin-top:8px';
+  box.append(el('b','📤 ส่งใบแจ้งหนี้ทาง LINE '), btn('รีเฟรช', e => { e.target.blur(); load(); }), list);
+  const panel = document.querySelector('#view2Container .panel');
+  panel.insertBefore(box, panel.querySelector('.form-grid'));
+  let loaded = false;
+
+  async function load(){
+    const cloud = window.cloudSync;
+    if(!cloud || !cloud.isReady()) return;
+    loaded = true;
+    const { data, error } = await cloud.sb.from('bill_contacts').select('*').order('created_at');
+    if(error){ list.textContent = 'โหลดไม่สำเร็จ: ' + error.message; return; }
+    list.replaceChildren(...data.map(c => {
+      const row = el('div'); row.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;align-items:center';
+      const house = el('input'); house.value = c.house_no; house.style.width = '90px';
+      house.oninput = () => send.disabled = true;
+      const save = btn('ยืนยันบ้าน', async () => {
+        const r = await cloud.sb.from('bill_contacts').update({ house_no:house.value.trim(), verified:true }).eq('line_user_id', c.line_user_id);
+        if(r.error) alert(r.error.message); else load();
+      });
+      const send = btn('ส่งบิล', () => sendBill(c, send));
+      send.disabled = !c.verified;
+      const del = btn('ลบ', async () => {
+        if(!confirm('ลบรายการนี้?')) return;
+        const r = await cloud.sb.from('bill_contacts').delete().eq('line_user_id', c.line_user_id);
+        if(r.error) alert(r.error.message); else load();
+      });
+      row.append(el('span', c.name || 'ไม่ทราบชื่อ'), house, el('span', c.verified ? '✅ ยืนยันแล้ว' : '⏳ รอยืนยัน'), save, send, del);
+      return row;
+    }));
+    if(!data.length) list.textContent = 'ยังไม่มีรายการ ให้พิมพ์บ้านเลขที่ใน LINE หมู่บ้านก่อน';
+  }
+
+  async function sendBill(c, button){
+    const wKey = getWaterKeyFromBase();
+    const rec = (waterDb[wKey] || []).find(x => String(x.houseNo).toLowerCase() === c.house_no.toLowerCase());
+    if(!rec){ alert('ไม่พบบ้านนี้ในเดือนที่เลือก'); return; }
+    button.disabled = true;
+    openHouseBillModal((waterDb[wKey] || []).indexOf(rec));
+    await new Promise(r => setTimeout(r, 500));
+    const text = `ใบแจ้งหนี้ บ้านเลขที่ ${rec.houseNo}\nโอนแล้วพิมพ์ "บ้าน ${rec.houseNo}" และส่งสลิปในแชทนี้ครับ`;
+    if(!confirm(`ส่งใบแจ้งหนี้ บ้าน ${rec.houseNo} เดือน ${formatMonthKey(wKey)}\nถึง LINE: ${c.name}\n\nตรวจรูปและชื่อแล้วใช่ไหม?`)){ closeHouseBillModal(); button.disabled = false; return; }
+    let error;
+    try {
+      const sb = window.cloudSync.sb;
+      const canvas = await html2canvas(document.getElementById('captureHouseBillArea'), { scale:2, useCORS:true });
+      const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.85));
+      const path = `${wKey}/${crypto.randomUUID()}.jpg`;
+      const up = await sb.storage.from('bills').upload(path, blob, { contentType:'image/jpeg' });
+      if(up.error) throw up.error;
+      const link = await sb.storage.from('bills').createSignedUrl(path, 60 * 60 * 24 * 365);
+      if(link.error) throw link.error;
+      ({ error } = await sb.functions.invoke('bright-endpoint', { body:{ lineUserId:c.line_user_id, text, imageUrl:link.data.signedUrl } }));
+    } catch(e) { error = e; }
+    closeHouseBillModal();
+    button.disabled = false;
+    if(!error){ alert('✅ ส่งแล้ว'); return; }
+    let detail = error.message;
+    try { detail = (await error.context.json()).error || detail; } catch(e) {}
+    alert('ส่งไม่สำเร็จ: ' + detail);
+  }
+  // ปุ่มส่งในหน้าต่างใบแจ้งยอด
+  const direct = btn('📤 ส่งทาง LINE', async () => {
+    const cloud = window.cloudSync;
+    if(!cloud || !cloud.isReady()){ alert('กรุณาล็อกอินใหม่'); return; }
+    const rec = (waterDb[getWaterKeyFromBase()] || [])[activeHouseIdx];
+    if(!rec) return;
+    const { data, error } = await cloud.sb.from('bill_contacts').select('*').eq('verified', true);
+    if(error){ alert('โหลดรายชื่อไม่สำเร็จ: ' + error.message); return; }
+    const contacts = data.filter(c => c.house_no.toLowerCase() === String(rec.houseNo).toLowerCase());
+    if(!contacts.length){ alert(`บ้าน ${rec.houseNo} ยังไม่มี LINE ที่ยืนยันแล้ว`); return; }
+    for(const c of contacts) await sendBill(c, direct);
+  });
+  direct.className = 'primary';
+  const saveImage = document.querySelector('#houseBillModal [onclick^="exportHouseBillImage"]');
+  if(saveImage) saveImage.after(direct); else document.getElementById('captureHouseBillArea').after(direct);
+  const timer = setInterval(() => { if(loaded) clearInterval(timer); else load(); }, 2000);
+})();
+</script>
 </body>
 </html>
