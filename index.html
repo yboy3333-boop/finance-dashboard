@@ -2811,6 +2811,7 @@ body{background:linear-gradient(165deg,#0b2233 0%,#123f4a 55%,#1c3b2e 100%) fixe
     return b;
   };
 
+  window.lineReport = { contactsFor, sendImage, run };
   // รายงานสรุปรายรับรายจ่าย: ส่งทุกคนที่ยืนยันแล้ว
   document.querySelector('#residentReportModal .modal-footer').prepend(makeButton('📤 ส่งให้ลูกบ้านทุกคนทาง LINE', async () => {
     const all = await contactsFor(null);
@@ -2872,6 +2873,111 @@ body{background:linear-gradient(165deg,#0b2233 0%,#123f4a 55%,#1c3b2e 100%) fixe
     done();
   };
   setInterval(info, 1000);
+})();
+</script>
+<style>
+@property --spin{syntax:'<angle>';initial-value:0deg;inherits:false}
+#view6Container{display:none}
+.ov{display:grid;gap:12px}
+.ov-cap{display:grid;gap:12px;padding:14px;border-radius:20px;background:#0f2a3a;color:#f8fafc}
+.ov-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.ov-card{position:relative;border-radius:16px;padding:14px;background:#1c4054;border:1px solid #5b8ca3}
+.ov-card b{display:block;font-size:24px;margin-top:2px}
+.ov-card::after{content:"";position:absolute;inset:-1px;border-radius:inherit;padding:2px;pointer-events:none;background:conic-gradient(from var(--spin),transparent 0 70%,#7df3ff 80%,#fff 85%,#7dffc4 90%,transparent 100%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:spin 5s linear infinite}
+@keyframes spin{to{--spin:360deg}}
+.ov-cap.snap .ov-card::after{display:none}
+.ov-task{display:flex;justify-content:space-between;width:100%;margin-top:6px;text-align:left}
+@media(prefers-reduced-motion:reduce){.ov-card::after{animation:none}}
+</style>
+<script>
+(() => {
+  const nav = document.querySelector('.nav-switch');
+  const tab = Object.assign(document.createElement('button'), { id:'btnView6', textContent:'📈 ภาพรวมหมู่บ้าน' });
+  tab.onclick = () => switchView(6);
+  nav.append(tab);
+  const view = Object.assign(document.createElement('div'), { id:'view6Container' });
+  view.innerHTML = '<div class="panel ov"><label>เดือน <select id="ovMonth"></select></label><div class="ov-cap" id="ovCapture"></div><button type="button" class="success" id="ovSend">📤 ส่งรูปสรุปให้ลูกบ้านทาง LINE</button><div id="ovTasks"></div></div>';
+  document.getElementById('view5Container').after(view);
+  const $ = id => document.getElementById(id);
+  let pending = { slips:'…', contacts:'…' };
+  const label = k => formatMonthKey(k);
+  const sum = list => (list || []).reduce((s, x) => s + (parseFloat(x.amount) || 0), 0);
+  const units = k => (waterDb[k] || []).reduce((s, r) => s + (parseFloat(r.currMeter) > 0 ? Math.max(0, r.currMeter - r.prevMeter) : 0), 0);
+
+  function reserve(upTo){
+    return Object.keys(db).filter(k => k <= upTo).reduce((total, k) => {
+      const w = (db[k].expenses || []).find(e => e.isReserveWithdraw || e.desc === 'เบิกเงินสำรอง');
+      return total + (w ? parseFloat(w.amount) || 0 : 0) - sum(reserveExpensesDb[k]);
+    }, 0);
+  }
+
+  function chart(keys, series, title){
+    const max = Math.max(1, ...keys.flatMap(k => series.map(s => s.value(k))));
+    const bars = keys.map((k, i) => series.map((s, j) => {
+      const h = Math.round(s.value(k) / max * 90);
+      return `<rect x="${i * 100 + 18 + j * 32}" y="${110 - h}" width="28" height="${h}" rx="4" fill="${s.color}"/><text x="${i * 100 + 32 + j * 32}" y="${104 - h}" text-anchor="middle" font-size="11" fill="#cbd5e1">${Math.round(s.value(k)).toLocaleString()}</text>`;
+    }).join('') + `<text x="${i * 100 + 50}" y="130" text-anchor="middle" font-size="14" fill="#cbd5e1">${label(k).split(' ')[0]}</text>`).join('');
+    return `<div class="ov-card"><div>${title}</div><svg width="100%" viewBox="0 0 600 138">${bars}</svg></div>`;
+  }
+
+  function draw(){
+    const key = $('ovMonth').value;
+    const d = db[key] || {}, rows = waterDb[key] || [];
+    const paid = rows.filter(r => r.paymentStatus === 'paid').length;
+    const keys = [key]; while(keys.length < 6) keys.unshift(getPrecedingMonthKey(keys[0]));
+    const card = (title, value, color) => `<div class="ov-card">${title}<b style="color:${color}">฿${formatMoney(value)}</b></div>`;
+    const percent = rows.length ? Math.round(paid / rows.length * 100) : 0;
+    $('ovCapture').innerHTML = `<div style="font-size:19px;font-weight:bold">หมู่บ้านเดอะมาสเตอร์เฮ้าส์ · ${label(key)}</div>
+      <div class="ov-grid">${card('ยอดคงเหลือ', getEnding(key), '#7df3ff')}${card('รายรับ', sum(d.incomes), '#6ee7b7')}${card('รายจ่าย', sum(d.expenses), '#fca5a5')}${card('เงินสำรอง', reserve(key), '#fde68a')}</div>
+      <div class="ov-card">เก็บเงินแล้ว ${paid} / ${rows.length} หลัง (${percent}%)<div style="height:12px;background:#0f2a3a;border-radius:6px;margin-top:8px"><div style="width:${percent}%;height:12px;background:#34d399;border-radius:6px"></div></div></div>
+      ${chart(keys, [{ color:'#34d399', value:k => sum((db[k] || {}).incomes) }, { color:'#fb923c', value:k => sum((db[k] || {}).expenses) }], 'รายรับ (เขียว) และรายจ่าย (ส้ม) 6 เดือน')}
+      ${chart(keys, [{ color:'#38bdf8', value:units }], 'หน่วยน้ำ 6 เดือน')}`;
+
+    const owe = rows.filter(r => r.paymentStatus !== 'paid').map(r => r.houseNo);
+    const unread = rows.filter(r => !(parseFloat(r.currMeter) > 0)).length;
+    const tasks = $('ovTasks');
+    tasks.innerHTML = '<b>งานที่ต้องทำ (กดเพื่อไปทำ)</b>';
+    [['สลิปรอตรวจ', pending.slips + ' ใบ', 2], ['LINE รอยืนยันบ้าน', pending.contacts + ' ราย', 2], ['ยังไม่จดมิเตอร์', unread + ' หลัง', 2], ['ยังไม่ชำระ', owe.length + ' หลัง', 2]].forEach(([name, value, page]) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'ov-task';
+      b.append(Object.assign(document.createElement('span'), { textContent:name }), Object.assign(document.createElement('span'), { textContent:value }));
+      b.onclick = () => switchView(page); tasks.append(b);
+    });
+    tasks.append(Object.assign(document.createElement('div'), { textContent:owe.length ? 'บ้านที่ยังไม่ชำระ: ' + owe.join(', ') : '' }));
+  }
+
+  async function counts(){
+    const cloud = window.cloudSync;
+    if(!cloud || !cloud.isReady()) return;
+    const [s, c] = await Promise.all([
+      cloud.sb.from('slips').select('id').eq('status', 'pending'),
+      cloud.sb.from('bill_contacts').select('line_user_id').eq('verified', false)]);
+    pending = { slips:s.error ? '?' : s.data.length, contacts:c.error ? '?' : c.data.length };
+    draw();
+  }
+
+  function open(){
+    const keys = [...new Set([...Object.keys(db), getCurrentKey()])].sort().reverse();
+    $('ovMonth').replaceChildren(...keys.map(k => new Option(label(k), k)));
+    $('ovMonth').value = getCurrentKey();
+    draw(); counts();
+  }
+  $('ovMonth').onchange = draw;
+
+  const change = switchView;
+  switchView = v => {
+    change(v);
+    view.style.display = v === 6 ? 'block' : 'none';
+    tab.className = v === 6 ? 'primary' : '';
+    if(v === 6) open();
+  };
+
+  $('ovSend').onclick = () => window.lineReport.run($('ovSend'), async () => {
+    const all = await window.lineReport.contactsFor(null);
+    if(!all.length){ alert('ยังไม่มีลูกบ้านที่ยืนยันแล้ว'); return; }
+    $('ovCapture').classList.add('snap');
+    try { await window.lineReport.sendImage('ovCapture', all, `สรุปภาพรวมหมู่บ้าน ${label($('ovMonth').value)}`, 'รูปสรุปภาพรวม'); }
+    finally { $('ovCapture').classList.remove('snap'); }
+  });
 })();
 </script>
 </body>
