@@ -760,10 +760,16 @@ function getPrecedingMonthKey(curKey){
   return `${pY}-${String(pM).padStart(2, '0')}`;
 }
 
+// ยอดยกมาของเดือน: ใช้ยอดจริงที่ปรับไว้ ถ้าไม่มีใช้ยอดที่คำนวณ
+function getOpening(key){
+  const actual = db[key] && db[key].openingActual;
+  return typeof actual === 'number' ? actual : getEnding(getPrecedingMonthKey(key));
+}
+
 function getEnding(targetKey){
   if(targetKey === "2569-11") return 63114.31;
   let pKey = getPrecedingMonthKey(targetKey);
-  let prevBal = getEnding(pKey);
+  let prevBal = getOpening(targetKey);
   if(!db[targetKey]) return prevBal;
 
   let d = db[targetKey];
@@ -781,7 +787,7 @@ function changeMonth(){
   let pKey = `${y}-${String(m).padStart(2, '0')}`;
   let curKey = getCurrentKey();
 
-  currentPrevBal = getEnding(pKey);
+  currentPrevBal = getOpening(curKey);
   document.getElementById("prevBalance").value = currentPrevBal.toFixed(2);
 
   let [cY, cM] = curKey.split("-").map(Number);
@@ -1153,6 +1159,18 @@ function ensureWaterMonthRecords(monthKey){
 
 // Keep the next month's previous-meter value linked by house number,
 // even when the next month already existed before the previous reading changed.
+// ยกค่าส่วนกลาง/ค่าขยะ เฉพาะบ้านที่ยังไม่จดมิเตอร์ ไม่มีสถานะ และยังไม่ได้แก้ค่าเอง
+function carryFees(rec, prev){
+  if(rec.paymentStatus || parseFloat(rec.currMeter) > 0) return;
+  const untouched = rec.autoFee
+    ? Number(rec.commonFee) === rec.autoFee[0] && Number(rec.garbageFee) === rec.autoFee[1]
+    : Number(rec.commonFee) === 500 && Number(rec.garbageFee) === 0;
+  if(!untouched) return;
+  const next = createNextMonthWaterRecord(prev);
+  rec.commonFee = next.commonFee; rec.garbageFee = next.garbageFee;
+  rec.autoFee = [Number(next.commonFee), Number(next.garbageFee)];
+}
+
 function syncWaterMeterCarryForwardFromPrevious(monthKey){
   let previousKey = getPreviousWaterMonthKey(monthKey);
   let previousRecords = waterDb[previousKey] || [];
@@ -1163,6 +1181,7 @@ function syncWaterMeterCarryForwardFromPrevious(monthKey){
     let currentRecord = findWaterRecordByHouse(waterDb[monthKey], previousRecord.houseNo);
     if(currentRecord){
       currentRecord.prevMeter = parseFloat(previousRecord.currMeter) || 0;
+      carryFees(currentRecord, previousRecord);
       refreshUnpaidPaymentSnapshot(currentRecord);
     } else {
       waterDb[monthKey].push(createNextMonthWaterRecord(previousRecord));
@@ -2818,6 +2837,41 @@ body{background:linear-gradient(165deg,#0b2233 0%,#123f4a 55%,#1c3b2e 100%) fixe
   }
   const render = renderArrearsManagement;
   renderArrearsManagement = () => { render(); addArrearsButtons(); };
+})();
+</script>
+<script>
+(() => {
+  // ปรับยอดยกมาให้ตรงบัญชีจริง
+  const money = document.getElementById('prevBalance');
+  const box = document.createElement('div');
+  box.style.cssText = 'display:grid;gap:6px;margin-top:10px';
+  box.innerHTML = '<div id="adjInfo" style="font-size:13px"></div><button type="button" id="adjOpen">ปรับยอดให้ตรงบัญชี</button><div id="adjForm" style="display:none;gap:6px"><input type="number" step="0.01" id="adjValue" placeholder="ยอดยกมาจริงตามบัญชี"><input id="adjReason" placeholder="เหตุผล เช่น ตามสมุดบัญชี"><button type="button" class="success" id="adjSave">บันทึกยอดจริง</button><button type="button" id="adjClear">ยกเลิกการปรับ (ใช้ยอดที่ระบบคำนวณ)</button></div>';
+  money.closest('.panel').append(box);
+  const $ = id => box.querySelector('#' + id);
+  $('adjOpen').onclick = () => $('adjForm').style.display = $('adjForm').style.display === 'none' ? 'grid' : 'none';
+
+  function info(){
+    const key = getCurrentKey(), d = db[key];
+    if(!d || typeof d.openingActual !== 'number'){ $('adjInfo').textContent = ''; return; }
+    const computed = getEnding(getPrecedingMonthKey(key));
+    $('adjInfo').textContent = `⚠️ ปรับยอดแล้ว: ระบบคำนวณ ฿${formatMoney(computed)} · ใช้ยอดจริง ฿${formatMoney(d.openingActual)} (ต่าง ${formatMoney(d.openingActual - computed)}) เหตุผล: ${d.openingReason}`;
+  }
+  const done = () => { $('adjForm').style.display = 'none'; changeMonth(); };
+
+  $('adjSave').onclick = () => {
+    const value = parseFloat($('adjValue').value), reason = $('adjReason').value.trim();
+    if(!Number.isFinite(value) || !reason){ alert('กรุณากรอกยอดจริงและเหตุผล'); return; }
+    const key = getCurrentKey();
+    if(!db[key]) db[key] = { endingBalance:0, incomes:JSON.parse(JSON.stringify(defaultIncomes)), expenses:JSON.parse(JSON.stringify(defaultExpenses)) };
+    db[key].openingActual = value; db[key].openingReason = reason;
+    done();
+  };
+  $('adjClear').onclick = () => {
+    const d = db[getCurrentKey()];
+    if(d){ delete d.openingActual; delete d.openingReason; }
+    done();
+  };
+  setInterval(info, 1000);
 })();
 </script>
 </body>
