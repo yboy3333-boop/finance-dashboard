@@ -2741,5 +2741,84 @@ body{background:linear-gradient(165deg,#0b2233 0%,#123f4a 55%,#1c3b2e 100%) fixe
   renderWaterTable = (...args) => { render(...args); filter(); };
 })();
 </script>
+<script>
+(() => {
+  const ready = () => window.cloudSync && window.cloudSync.isReady();
+  let busy = false;
+
+  async function contactsFor(house){
+    const { data, error } = await window.cloudSync.sb.from('bill_contacts').select('*').eq('verified', true);
+    if(error) throw error;
+    return house === null ? data : data.filter(c => c.house_no.toLowerCase() === String(house).toLowerCase());
+  }
+
+  // ถ่ายรูปจากหน้าต่างรายงาน แล้วส่งให้ผู้รับทีละคน
+  async function sendImage(areaId, contacts, text, label){
+    const sb = window.cloudSync.sb;
+    await new Promise(r => setTimeout(r, 400));
+    if(!confirm(`ส่ง${label}\nถึง ${contacts.length} คน: ${contacts.slice(0, 5).map(c => `${c.name || ''} (บ้าน ${c.house_no})`).join(', ')}${contacts.length > 5 ? ' ...' : ''}\n\nใช้โควตาข้อความ ${contacts.length} ข้อความ ตรวจรูปแล้วใช่ไหม?`)) return;
+    const canvas = await html2canvas(document.getElementById(areaId), { scale:2, useCORS:true });
+    const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.85));
+    const path = `reports/${crypto.randomUUID()}.jpg`;
+    const up = await sb.storage.from('bills').upload(path, blob, { contentType:'image/jpeg' });
+    if(up.error) throw up.error;
+    const link = await sb.storage.from('bills').createSignedUrl(path, 60 * 60 * 24 * 365);
+    if(link.error) throw link.error;
+    let sent = 0;
+    for(const c of contacts){
+      const { error } = await sb.functions.invoke('bright-endpoint', { body:{ lineUserId:c.line_user_id, text, imageUrl:link.data.signedUrl } });
+      if(error){
+        let detail = error.message;
+        try { detail = (await error.context.json()).error || detail; } catch(e) {}
+        alert(`ส่งได้ ${sent} จาก ${contacts.length} คน แล้วหยุดที่บ้าน ${c.house_no}\n${detail}`);
+        return;
+      }
+      sent++;
+    }
+    alert(`✅ ส่งแล้ว ${sent} คน`);
+  }
+
+  async function run(button, task){
+    if(busy) return;
+    if(!ready()){ alert('กรุณาล็อกอินใหม่'); return; }
+    busy = true; button.disabled = true;
+    try { await task(); } catch(e) { alert('ส่งไม่สำเร็จ: ' + e.message); }
+    busy = false; button.disabled = false;
+  }
+
+  const makeButton = (text, fn) => {
+    const b = Object.assign(document.createElement('button'), { type:'button', className:'primary', textContent:text });
+    b.onclick = () => run(b, () => fn());
+    return b;
+  };
+
+  // รายงานสรุปรายรับรายจ่าย: ส่งทุกคนที่ยืนยันแล้ว
+  document.querySelector('#residentReportModal .modal-footer').prepend(makeButton('📤 ส่งให้ลูกบ้านทุกคนทาง LINE', async () => {
+    const all = await contactsFor(null);
+    if(!all.length){ alert('ยังไม่มีลูกบ้านที่ยืนยันแล้ว'); return; }
+    await sendImage('captureArea', all, `รายงานสรุปรายรับ-รายจ่าย ประจำเดือน ${currentMonthStr}`, 'รายงานสรุปประจำเดือน');
+  }));
+
+  // ค้างชำระ: ส่งเฉพาะบ้านนั้น
+  async function sendArrears(){
+    const house = activeArrearsHouseForReport;
+    const contacts = await contactsFor(house);
+    if(!contacts.length){ alert(`บ้าน ${house} ยังไม่มี LINE ที่ยืนยันแล้ว`); return; }
+    await sendImage('captureArrearsHouseArea', contacts, `แจ้งยอดค้างชำระ บ้านเลขที่ ${house}\nโอนแล้วพิมพ์ "บ้าน ${house}" และส่งสลิปในแชทนี้ครับ`, `ยอดค้างชำระ บ้าน ${house}`);
+  }
+  document.querySelector('#arrearsHouseReportModal .modal-footer').prepend(makeButton('📤 ส่งทาง LINE', sendArrears));
+
+  function addArrearsButtons(){
+    document.querySelectorAll('#arrearsListContainer [onclick^="openArrearsSummaryByIndex"]').forEach(old => {
+      const index = parseInt(old.getAttribute('onclick').match(/\d+/)[0]);
+      const b = makeButton('📤 ส่งทาง LINE', async () => { openArrearsSummaryByIndex(index); await sendArrears(); });
+      b.style.marginLeft = '8px';
+      old.after(b);
+    });
+  }
+  const render = renderArrearsManagement;
+  renderArrearsManagement = () => { render(); addArrearsButtons(); };
+})();
+</script>
 </body>
 </html>
