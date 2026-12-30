@@ -2894,9 +2894,9 @@ body{background:linear-gradient(165deg,#0b2233 0%,#123f4a 55%,#1c3b2e 100%) fixe
   const nav = document.querySelector('.nav-switch');
   const tab = Object.assign(document.createElement('button'), { id:'btnView6', textContent:'📈 ภาพรวมหมู่บ้าน' });
   tab.onclick = () => switchView(6);
-  nav.append(tab);
+  nav.children[0].after(tab);
   const view = Object.assign(document.createElement('div'), { id:'view6Container' });
-  view.innerHTML = '<div class="panel ov"><label>เดือน <select id="ovMonth"></select></label><div class="ov-cap" id="ovCapture"></div><button type="button" class="success" id="ovSend">📤 ส่งรูปสรุปให้ลูกบ้านทาง LINE</button><div id="ovTasks"></div></div>';
+  view.innerHTML = '<div class="panel ov"><label>เดือน <select id="ovMonth"></select></label><div class="ov-cap" id="ovCapture"></div><button type="button" class="success" id="ovSend">📤 ส่งรูปสรุปให้ลูกบ้านทาง LINE</button><div id="ovArrears" class="ov-card"></div><div id="ovTasks"></div></div>';
   document.getElementById('view5Container').after(view);
   const $ = id => document.getElementById(id);
   let pending = { slips:'…', contacts:'…' };
@@ -2920,6 +2920,46 @@ body{background:linear-gradient(165deg,#0b2233 0%,#123f4a 55%,#1c3b2e 100%) fixe
     return `<div class="ov-card"><div>${title}</div><svg width="100%" viewBox="0 0 600 138">${bars}</svg></div>`;
   }
 
+  function reserveCard(key){
+    const w = ((db[key] || {}).expenses || []).find(e => e.isReserveWithdraw || e.desc === 'เบิกเงินสำรอง');
+    const row = (name, value) => `<div style="display:flex;justify-content:space-between;margin-top:4px"><span>${name}</span><span>฿${formatMoney(value)}</span></div>`;
+    return `<div class="ov-card">เงินสำรอง${row('ยกมา', reserve(getPrecedingMonthKey(key)))}${row('เบิกเพิ่มเดือนนี้', w ? parseFloat(w.amount) || 0 : 0)}${row('ใช้จ่ายเดือนนี้', sum(reserveExpensesDb[key]))}<div style="border-top:1px solid #5b8ca3;margin-top:6px;font-weight:bold;color:#fde68a">${row('คงเหลือ', reserve(key))}</div></div>`;
+  }
+
+  // ลูกบ้านค้างชำระ (ไม่รวมในรูปที่ส่งให้ลูกบ้าน)
+  let showAll = false;
+  function drawArrears(){
+    const box = $('ovArrears');
+    const list = Object.entries(getArrearsByHouse())
+      .map(([house, items]) => ({ house, months:items.length, total:items.reduce((s, x) => s + x.amount, 0) }))
+      .sort((a, b) => b.months - a.months || b.total - a.total);
+    box.innerHTML = '<b style="font-size:17px">ลูกบ้านค้างชำระ</b>';
+    const line = (text, color) => { const e = document.createElement('div'); e.textContent = text; if(color) e.style.color = color; box.append(e); return e; };
+    if(!list.length){ line('ไม่มีบ้านค้างชำระ'); return; }
+    line(`ยอดค้างรวม ฿${formatMoney(list.reduce((s, x) => s + x.total, 0))} · ${list.length} หลัง`, '#fca5a5');
+    line(`ค้าง 3 เดือนขึ้นไป ${list.filter(x => x.months >= 3).length} · 2 เดือน ${list.filter(x => x.months === 2).length} · 1 เดือน ${list.filter(x => x.months === 1).length}`);
+    (showAll ? list : list.slice(0, 3)).forEach(x => {
+      const row = line('');
+      row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px';
+      const name = document.createElement('span');
+      name.textContent = `บ้าน ${x.house} · ค้าง ${x.months} เดือน · ฿${formatMoney(x.total)}`;
+      name.style.color = x.months >= 3 ? '#fca5a5' : x.months === 2 ? '#fdba74' : '#f8fafc';
+      const send = document.createElement('button'); send.type = 'button'; send.textContent = 'ส่ง LINE';
+      send.onclick = () => {
+        renderArrearsManagement();
+        openArrearsSummaryByIndex(arrearsHouseIndex.indexOf(x.house));
+        document.querySelector('#arrearsHouseReportModal .modal-footer button').click();
+      };
+      row.append(name, send);
+    });
+    if(list.length > 3){
+      const more = line(''); const b = document.createElement('button'); b.type = 'button';
+      b.textContent = showAll ? 'ย่อรายการ' : `ดูอีก ${list.length - 3} หลัง`;
+      b.style.marginTop = '10px'; b.onclick = () => { showAll = !showAll; drawArrears(); };
+      more.append(b);
+    }
+  }
+
   function draw(){
     const key = $('ovMonth').value;
     const d = db[key] || {}, rows = waterDb[key] || [];
@@ -2931,7 +2971,8 @@ body{background:linear-gradient(165deg,#0b2233 0%,#123f4a 55%,#1c3b2e 100%) fixe
       <div class="ov-grid">${card('ยอดคงเหลือ', getEnding(key), '#7df3ff')}${card('รายรับ', sum(d.incomes), '#6ee7b7')}${card('รายจ่าย', sum(d.expenses), '#fca5a5')}${card('เงินสำรอง', reserve(key), '#fde68a')}</div>
       <div class="ov-card">เก็บเงินแล้ว ${paid} / ${rows.length} หลัง (${percent}%)<div style="height:12px;background:#0f2a3a;border-radius:6px;margin-top:8px"><div style="width:${percent}%;height:12px;background:#34d399;border-radius:6px"></div></div></div>
       ${chart(keys, [{ color:'#34d399', value:k => sum((db[k] || {}).incomes) }, { color:'#fb923c', value:k => sum((db[k] || {}).expenses) }], 'รายรับ (เขียว) และรายจ่าย (ส้ม) 6 เดือน')}
-      ${chart(keys, [{ color:'#38bdf8', value:units }], 'หน่วยน้ำ 6 เดือน')}`;
+      ${reserveCard(key)}`;
+    drawArrears();
 
     const owe = rows.filter(r => r.paymentStatus !== 'paid').map(r => r.houseNo);
     const unread = rows.filter(r => !(parseFloat(r.currMeter) > 0)).length;
@@ -2942,7 +2983,6 @@ body{background:linear-gradient(165deg,#0b2233 0%,#123f4a 55%,#1c3b2e 100%) fixe
       b.append(Object.assign(document.createElement('span'), { textContent:name }), Object.assign(document.createElement('span'), { textContent:value }));
       b.onclick = () => switchView(page); tasks.append(b);
     });
-    tasks.append(Object.assign(document.createElement('div'), { textContent:owe.length ? 'บ้านที่ยังไม่ชำระ: ' + owe.join(', ') : '' }));
   }
 
   async function counts(){
