@@ -3024,5 +3024,42 @@ body{background:linear-gradient(165deg,#0b2233 0%,#123f4a 55%,#1c3b2e 100%) fixe
   });
 })();
 </script>
+<style>
+/* พื้นหลังเลือกได้ */
+html[data-wall] body,html[data-wall] body[data-theme="light"],html[data-wall][data-theme="light"] body{background:linear-gradient(160deg,var(--w1),var(--w2) 55%,var(--w3)) fixed!important}
+html[data-wall="ocean"]{--w1:#06223b;--w2:#0d4f6e;--w3:#0f5c4a;--a:#38d6ff;--b:#46f0b8;--c:#4c7dff}
+html[data-wall="aurora"]{--w1:#1a0f3d;--w2:#3b1d6e;--w3:#0b3b52;--a:#b86bff;--b:#3df5d0;--c:#ff6bc1}
+html[data-wall="sunset"]{--w1:#2b0f3a;--w2:#8a2f4f;--w3:#c2602f;--a:#ffb347;--b:#ff5f8f;--c:#8f6bff}
+html[data-wall="sakura"]{--w1:#3a1c4a;--w2:#7a3b6f;--w3:#35607d;--a:#ffa8d0;--b:#a7d8ff;--c:#d3a6ff}
+html[data-wall] #water i:nth-child(1){background:radial-gradient(circle at 35% 35%,var(--a),transparent 68%)}
+html[data-wall] #water i:nth-child(2){background:radial-gradient(circle at 60% 40%,var(--b),transparent 68%)}
+html[data-wall] #water i:nth-child(3){background:radial-gradient(circle at 45% 45%,var(--c),transparent 68%)}
+html[data-wall] #water i{opacity:.65}
+html[data-wall] .container>header,html[data-wall] .container .panel{background:rgba(20,30,48,.48)!important;-webkit-backdrop-filter:none}
+html[data-wall][data-theme="light"] .container>header,html[data-wall][data-theme="light"] .container .panel,html[data-wall] [data-theme="light"] .container .panel,html[data-wall] [data-theme="light"] .container>header{background:rgba(255,255,255,.76)!important}
+#wallPick{display:flex;gap:8px;align-items:center}
+#wallPick button{width:30px;height:30px;min-height:30px!important;padding:0;border-radius:50%!important;border:2px solid rgba(255,255,255,.6)}
+#wallPick button[aria-pressed="true"]{border-color:#fff;box-shadow:0 0 0 3px var(--primary)}
+</style>
+<script>
+(() => {
+  const walls = { ocean:['ทะเล','#38d6ff','#0f5c4a'], aurora:['แสงเหนือ','#b86bff','#0b3b52'], sunset:['พระอาทิตย์ตก','#ffb347','#8a2f4f'], sakura:['ซากุระ','#ffa8d0','#35607d'] };
+  const box = document.createElement('div'); box.id = 'wallPick'; box.setAttribute('data-html2canvas-ignore', '');
+  function use(name){
+    document.documentElement.dataset.wall = name;
+    [...box.children].forEach(b => b.setAttribute('aria-pressed', b.dataset.name === name));
+    try { localStorage.setItem('wall', name); } catch(e) {}
+  }
+  Object.entries(walls).forEach(([name, [label, from, to]]) => {
+    const b = document.createElement('button'); b.type = 'button'; b.dataset.name = name;
+    b.title = label; b.setAttribute('aria-label', 'พื้นหลัง' + label);
+    b.style.background = `linear-gradient(135deg,${from},${to})`;
+    b.onclick = () => use(name); box.append(b);
+  });
+  document.querySelector('.header-tools').append(box);
+  let saved; try { saved = localStorage.getItem('wall'); } catch(e) {}
+  use(walls[saved] ? saved : 'ocean');
+})();
+</script>
 </body>
 </html>
