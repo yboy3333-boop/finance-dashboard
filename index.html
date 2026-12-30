@@ -2956,7 +2956,11 @@ body{background:linear-gradient(165deg,#0b2233 0%,#123f4a 55%,#1c3b2e 100%) fixe
   }
 
   function open(){
-    const keys = [...new Set([...Object.keys(db), getCurrentKey()])].sort().reverse();
+    // เรียงเก่าไปใหม่ต่อเนื่อง ถึงเดือนล่าสุดที่มีข้อมูลจริง (ไม่นับเดือนว่างที่แค่เคยเปิดดู)
+    const used = k => sum((db[k] || {}).incomes) > 0 || sum((db[k] || {}).expenses) > 0 || (waterDb[k] || []).some(r => r.paymentStatus || units(k) > 0);
+    const last = [...Object.keys(db), ...Object.keys(waterDb)].filter(used).concat(getCurrentKey()).sort().pop();
+    const keys = [last];
+    while(keys[0] > '2569-11') keys.unshift(getPrecedingMonthKey(keys[0]));
     $('ovMonth').replaceChildren(...keys.map(k => new Option(label(k), k)));
     $('ovMonth').value = getCurrentKey();
     draw(); counts();
